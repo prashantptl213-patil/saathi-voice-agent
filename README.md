@@ -23,7 +23,9 @@ paid services.
 - **Voice-controlled app and PC actions**: "dark mode on karo", "open settings", "new chat", "mute",
   "YouTube kholo", and on your own Windows PC "open calculator" or "write in Notepad: …".
 - **Chat history**: search, pin, rename, regenerate, replay, plus latency details for every turn.
-- **Optional on-device action router** (FunctionGemma-270M): simple commands can skip Gemini. See [docs/router.md](docs/router.md).
+- **Optional voice actions with FunctionGemma-270M** (on-device): "switch to dark mode", "scroll down",
+  "fill the email field with …", "click save" run as checked actions without Gemini, with confirmation for
+  risky ones and undo. See [docs/actions.md](docs/actions.md).
 - **Installable app (PWA)** for Android and desktop, with an offline page and a phone-friendly layout.
 - **Ready to deploy**: Docker image, optional password login, and a low-cost Google Cloud Run script.
 
@@ -42,6 +44,18 @@ notepad .env       # set GEMINI_API_KEY=...
 
 Use **Chrome or Edge**, click the mic, and allow microphone access. Headphones make interrupting much more reliable.
 
+### Voice actions (optional)
+
+```powershell
+$env:ENABLE_FUNCTION_ACTIONS = "1"; .\run.ps1   # first start downloads FunctionGemma (ONNX, ~800 MB)
+```
+
+Then say "switch to dark mode", "scroll down", "search for rent" or "submit the message form" (it asks for a
+yes first). **Adding an action** takes one entry in `app/actions/registry.py` and one handler in
+`static/js/actions/executor.js`. The base model gets few commands right; make training data with
+`scripts\generate_dataset.py`, fine-tune with Google's guide, and measure with `scripts\eval_actions.py`.
+Details: [docs/actions.md](docs/actions.md).
+
 ## Documentation
 
 | Guide | What's inside |
@@ -50,7 +64,7 @@ Use **Chrome or Edge**, click the mic, and allow microphone access. Headphones m
 | [Architecture](docs/architecture.md) | How a voice turn flows, the models, project layout, API and WebSocket protocol |
 | [Configuration](docs/configuration.md) | Every `.env` setting, with defaults |
 | [Development](docs/development.md) | Setup details, tests, latency tuning, benchmarks and evaluation |
-| [Local action router](docs/router.md) | The optional FunctionGemma router: how it decides, checks, results |
+| [Voice actions](docs/actions.md) | FunctionGemma actions: how a command is checked and run, adding an action, fine-tuning |
 | [Deployment](docs/deployment.md) | Docker, login and security, and [Google Cloud Run](deploy/cloudrun.md) |
 | [Scripts](scripts/README.md) | Helper scripts: model download, benchmarks, evals, icons |
 
@@ -58,9 +72,10 @@ Use **Chrome or Edge**, click the mic, and allow microphone access. Headphones m
 
 ```
 app/            Python backend (FastAPI): voice pipeline, speech-to-text, text-to-speech, Gemini, tools, RAG
-static/         Web app (vanilla JS modules, CSS, PWA manifest, service worker, icons)
+app/actions/    Voice actions: registry, FunctionGemma client, parser, validator, confirmation gate
+static/         Web app (vanilla JS modules, CSS, PWA manifest, service worker, icons; js/actions/ = executor)
 scripts/        Setup, benchmark, evaluation and asset scripts
-tests/          pytest suite (no models or network needed) and evaluation clips
+tests/          pytest suite (no models or network needed), tests/js (node:test), evaluation clips
 deploy/         Docker entrypoint and Google Cloud Run deployment
 docs/           Documentation and screenshots
 data/docs/      Your personal documents for Q&A (a sample is included)

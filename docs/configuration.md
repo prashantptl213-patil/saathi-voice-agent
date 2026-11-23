@@ -54,16 +54,22 @@ does for you. Every option has a safe default; only `GEMINI_API_KEY` is required
 | `CRICAPI_KEY` | empty | Optional free cricket API key; otherwise web search is used |
 | `CACHE_WEATHER_S` / `CACHE_CRICKET_S` / `CACHE_SEARCH_S` | `600` / `30` / `300` | Tool result cache times (seconds) |
 
-## Local action router (optional)
+## Voice actions (optional)
+
+See [actions.md](actions.md). The older `ROUTER_*` names still work.
 
 | Variable | Default | What it does |
 |---|---|---|
-| `ROUTER_ENABLED` | `0` | Turn the FunctionGemma router on. See [router.md](router.md) |
-| `ROUTER_BACKEND` | `transformers` | `transformers` (uses `ROUTER_MODEL`) or `onnx` (uses `ROUTER_ONNX_MODEL`) |
-| `ROUTER_MODEL` | `google/functiongemma-270m-it` | Hugging Face model or local folder (e.g. your fine-tuned checkpoint). Gated: needs `HF_TOKEN` |
-| `ROUTER_ONNX_MODEL` / `ROUTER_ONNX_FILE` | `onnx-community/functiongemma-270m-it-ONNX` / `model_q4.onnx` | ONNX model and file |
-| `ROUTER_TOOLS` | the simple actions (notes, reminders, time, weather, cricket, app and PC actions) | Whitelist of tools the router may call |
-| `ROUTER_MAX_NEW_TOKENS` / `ROUTER_MAX_WORDS` | `128` / `30` | Generation limit; longer requests skip the router |
+| `ENABLE_FUNCTION_ACTIONS` | `0` | Turn on FunctionGemma in front of Gemini |
+| `ACTIONS_BACKEND` | `onnx` | `onnx`, `transformers`, `vllm` or `ollama` |
+| `ACTIONS_MODEL` | `google/functiongemma-270m-it` | For `transformers`: Hugging Face model or a local folder (your fine-tuned model). The google/ model is gated: needs `HF_TOKEN` |
+| `ACTIONS_ONNX_MODEL` / `ACTIONS_ONNX_FILE` | `onnx-community/functiongemma-270m-it-ONNX` / `model_q4.onnx` | For `onnx` |
+| `ACTIONS_ENDPOINT` / `ACTIONS_ENDPOINT_MODEL` | empty | For `vllm` / `ollama`: server address and model name |
+| `ACTIONS_ALLOW` / `ACTIONS_CONFIRM` / `ACTIONS_BLOCK` | empty | Actions offered (empty = all), extra actions that need a spoken "yes", actions that never run |
+| `ACTIONS_URL_ALLOWLIST` | popular sites | Domains `open_url` may open |
+| `ACTIONS_CONFIRM_TIMEOUT_S` / `ACTIONS_RESULT_TIMEOUT_S` | `15` / `4` | How long a "yes" is awaited; how long the browser has to report a result |
+| `ACTIONS_LOG_PII` | `0` | `1` logs transcripts and typed values in full |
+| `ACTIONS_MAX_NEW_TOKENS` / `ACTIONS_MAX_WORDS` | `128` / `30` | Generation limit; longer requests skip the model |
 | `HF_TOKEN` | empty | Hugging Face token for the gated model |
 
 ## App and PC actions

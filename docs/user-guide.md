@@ -53,6 +53,10 @@ Try: *"Kal Bangalore ka mausam?"*, *"Live India score"*, *"Remind me in 10 minut
 server, and when the server is reachable from other devices, so nobody else can open programs on your computer
 (`DESKTOP_ACTIONS` in [configuration](configuration.md)).
 
+With the optional **voice actions** turned on ([actions.md](actions.md)), Saathi can also work the page for you:
+"scroll down", "click save", "fill the search box with rent", "zoom to 150 percent", "make the font bigger",
+"read this aloud", "undo that". Risky actions such as submitting a form wait for you to say "yes".
+
 ## Your documents
 
 Put PDF, DOCX, TXT, MD, CSV or JSON files in `data/docs/` (or upload them from the panel), then ask about them.

@@ -21,9 +21,10 @@ benchmark (with or without Gemini), STT eval, agent eval, make eval audio, and s
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q     # fast: no models, no network
 ruff check .                                 # lint (ruff check . --fix fixes most issues)
+node --test tests/js                         # browser action lookup (Node 18+, no npm packages)
 ```
 
-CI (`.github/workflows/ci.yml`) runs ruff and pytest with only `requirements-ci.txt` installed, then builds the
+CI (`.github/workflows/ci.yml`) runs ruff, pytest and the Node tests with only `requirements-ci.txt` installed, then builds the
 Docker image without pushing it. Heavy libraries (torch, ONNX, Supertonic) are imported lazily inside the engines,
 so the tests never load them.
 

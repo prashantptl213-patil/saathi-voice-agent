@@ -11,6 +11,8 @@ Run them from the project root with the virtual environment's Python, for exampl
 | `bench_latency.py` | Latency benchmark (STT → Gemini → TTS) on `tests/audio/*.wav`. `--no-llm` skips Gemini |
 | `eval_stt.py` | Speech-to-text accuracy (WER/CER) per language on `tests/eval/` |
 | `eval_agent.py` | 25-prompt agent check: right tool, right reply language and script. `--live` uses real tools |
+| `generate_dataset.py` | FunctionGemma fine-tuning data (JSONL, official format) from the action registry -> `data/finetune/` |
+| `eval_actions.py` | FunctionGemma accuracy on held-out commands: per action, arguments, invalid output, latency |
 | `make_eval_audio.py` | Regenerates the eval and benchmark clips with synthetic voices |
 | `make_icons.py` | Generates every app icon from `static/icons/logo.svg` or `--source your.png` (needs Pillow) |
 | `prune_hf_cache.py` | Removes unused model-cache files (used by the Docker build) |
