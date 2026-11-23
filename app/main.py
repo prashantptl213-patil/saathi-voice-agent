@@ -38,6 +38,8 @@ from .protocol import (
     tool_label,
 )
 from .rag import SUPPORTED, rag
+from .router import log_line as router_log_line
+from .router import router
 from .stt import ENGINES as STT_ENGINES
 from .stt import stt
 from .text_utils import SentenceChunker, detect_lang, is_hindi, is_romanized_hindi
@@ -71,7 +73,10 @@ MESSAGES = {
 # model loading (background thread so the UI is reachable immediately)
 # ---------------------------------------------------------------------------
 def _load_all() -> None:
-    for name, fn in (("stt", stt.load), ("tts", tts.load), ("rag", rag.sync_folder)):
+    steps = [("stt", stt.load), ("tts", tts.load), ("rag", rag.sync_folder)]
+    if router.enabled:
+        steps.append(("router", router.load))  # FunctionGemma + warm-up; on failure every turn uses Gemini
+    for name, fn in steps:
         load_state[name] = "loading"
         try:
             fn()
@@ -318,6 +323,15 @@ class Session:
                          "conversation_id": cid, "regenerate": regenerate, "timings": dict(tm.marks)})
         await self.send({"type": "status", "state": "thinking", "turn": tid})
 
+        if router.enabled and not regenerate:
+            decision = await router.route(text)
+            tm.mark("router_done")
+            tm.info.update(route=f"local:{decision.tool}" if decision.routed else "gemini", router=decision.reason)
+            log.info("router: %s", router_log_line(decision))
+            if decision.routed and await self._local_turn(tid, cid, text, lang, decision, tm):
+                return
+            # anything else: the normal Gemini path below, unchanged
+
         st = {"lang": lang, "rewrites": 0, "filler": False, "spoke": False, "audio_sent": False}
         q: asyncio.Queue = asyncio.Queue()
         speaker = asyncio.create_task(self._speaker(tid, q, tm, st))
@@ -359,6 +373,7 @@ class Session:
                     summ = summarize_tool(ev["name"], tools[ev["call"]]["args"], ev["result"])
                     tools[ev["call"]].update(status="ok" if summ["ok"] else "error", **summ)
                     await self.send({"type": "tool_result", "turn": tid, **tools[ev["call"]]})
+                    await self._ui_action(tid, ev["result"])
                 elif ev["type"] == "model":
                     model_used = ev["model"]
                     await self.send({"type": "model_fallback", "turn": tid, "model": ev["model"]})
@@ -396,6 +411,60 @@ class Session:
                          "conversation_id": cid, "timings": tm.marks, "model": model_used,
                          "citations": msg["meta"]["citations"] if msg else []})
         self._finish_metrics(tid, tm)
+
+    async def _ui_action(self, tid: int, result) -> None:
+        """App-control tools (app/tools/actions.py) return a ui_action for the browser to apply."""
+        if isinstance(result, dict) and isinstance(result.get("ui_action"), dict):
+            await self.send({"type": "ui_action", "turn": tid, "action": result["ui_action"]})
+
+    async def _local_turn(self, tid: int, cid: str, text: str, lang: str, d, tm: TurnTimer) -> bool:
+        """Answer a router-approved command on-device: run the tool, speak a template reply.
+        Returns False (-> Gemini) only when a read-only tool's result can't be put into a template."""
+        executed = await router.execute(d, lang)
+        if executed is None:
+            tm.info.update(route="gemini", router="template_fallback")
+            return False
+        result, display, speech = executed
+        tm.mark("first_tool")
+        chip = {"call": 0, "name": d.tool, "args": d.args, "label": tool_label(d.tool, d.args), "local": True}
+        await self.send({"type": "tool", "turn": tid, **chip, "status": "running"})
+        summ = summarize_tool(d.tool, d.args, result)
+        chip.update(status="ok" if summ["ok"] else "error", **summ)
+        await self.send({"type": "tool_result", "turn": tid, **chip})
+        await self._ui_action(tid, result)
+        await self.send({"type": "assistant_delta", "turn": tid, "text": display})
+
+        # templates are already in the right script: no Devanagari rewrite (that would call Gemini)
+        st = {"lang": lang, "rewrites": 99, "filler": True, "spoke": True, "audio_sent": False}
+        q: asyncio.Queue = asyncio.Queue()
+        speaker = asyncio.create_task(self._speaker(tid, q, tm, st))
+        chunker = SentenceChunker(first_min_words=settings.first_chunk_min_words,
+                                  first_max_words=settings.first_chunk_max_words)
+        meta = {"lang": lang, "model": "FunctionGemma (local)", "route": "local", "router_ms": d.latency_ms,
+                "tools": [chip], "citations": [], "error": None}
+
+        def save(interrupted: bool) -> dict:
+            self.conv.add_exchange(text, display)  # Gemini sees this turn in later context
+            return conv_store.add_message(cid, "assistant", display,
+                                          meta={**meta, "latency": dict(tm.marks), "interrupted": interrupted})
+
+        try:
+            for s in chunker.push(speech + " ") + chunker.flush():
+                tm.mark("first_sentence_ready")
+                await q.put(s)
+            await q.put(None)
+            await speaker
+        except asyncio.CancelledError:
+            speaker.cancel()
+            save(interrupted=True)  # the tool already ran: keep the record even if speech was cut off
+            raise
+        tm.mark("turn_done")
+        tm.info["model"] = "functiongemma"
+        msg = save(interrupted=False)
+        await self.send({"type": "assistant_done", "turn": tid, "message_id": msg["id"], "conversation_id": cid,
+                         "timings": tm.marks, "route": "local", "router_ms": d.latency_ms, "citations": []})
+        self._finish_metrics(tid, tm)
+        return True
 
     # -- misc requests ----------------------------------------------------
     async def preview(self, lang: str, voice: str | None, text: str | None = None) -> None:
@@ -572,7 +641,7 @@ async def health():
             "fallback": settings.gemini_fallback_model,
             "stt": {"engine": stt.engine, "status": stt.status},
             "tts": {"engine": tts.engine, "sample_rate": tts.sr if tts.ready else None},
-            "docs": len(rag.manifest)}
+            "docs": len(rag.manifest), "router": router.describe()}
 
 
 @app.get("/api/config")

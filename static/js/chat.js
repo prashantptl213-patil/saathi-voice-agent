@@ -13,6 +13,9 @@ export const TOOL_META = {
   read_webpage: ["🌐", "Read page"], search_documents: ["📄", "Documents"], add_note: ["📝", "Note saved"],
   list_notes: ["📝", "Notes"], delete_note: ["📝", "Delete note"], add_reminder: ["⏰", "Reminder"],
   list_reminders: ["⏰", "Reminders"], cancel_reminder: ["⏰", "Cancel reminder"], get_current_datetime: ["🕒", "Time"],
+  set_theme: ["🌓", "Theme"], open_panel: ["🗂", "Open panel"], new_chat: ["➕", "New chat"], set_mute: ["🔇", "Voice"],
+  voice_mode: ["🎙", "Voice mode"], open_website: ["🌐", "Open website"], open_app: ["🖥", "Open app"],
+  write_in_notepad: ["🗒", "Notepad"],
 };
 
 // ------------------------------------------------------------------ scrolling
@@ -100,7 +103,16 @@ export function assistantMessage(m = {}) {
   renderCitations(el, meta.citations || []);
   if (meta.interrupted) el.classList.add("interrupted");
   if (m.id || m.text !== undefined) finishMeta(el, m.id, m.created_at, meta.latency, null);
+  if (meta.route === "local") markLocal(el, meta.router_ms);
   return el;
+}
+
+/** "⚡ local" chip: this reply came from the on-device router (FunctionGemma), not Gemini. */
+export function markLocal(el, routerMs) {
+  const meta = el.querySelector(".meta");
+  if (!meta || meta.querySelector(".local-chip")) return;
+  const ms = routerMs != null ? ` (router ${routerMs} ms)` : "";
+  meta.prepend(h("span", { class: "local-chip", title: `Answered on this server by FunctionGemma${ms}, without Gemini`, text: "⚡ local" }));
 }
 
 function toolChip(t) {
@@ -192,7 +204,7 @@ export function latencyDetails(t, e2e) {
   const d = h("details", { class: "lat" });
   d.append(h("summary", { text: `⏱ ${first != null ? (first / 1000).toFixed(2) + " s" : "–"}${e2e != null ? " to first audio" : " server"}` }));
   const g = h("div", { class: "stages" });
-  const rows = [["stt_done", "STT"], ["llm_first_token", "LLM first token"], ["first_tool", "first tool"],
+  const rows = [["stt_done", "STT"], ["router_done", "router"], ["llm_first_token", "LLM first token"], ["first_tool", "first tool"],
     ["first_sentence_ready", "first chunk"], ["first_tts_done", "first TTS"], ["first_audio_sent", "audio sent"], ["turn_done", "turn done"]];
   for (const [k, label] of rows) if (t[k] != null) g.append(h("span", { text: label }), h("span", { text: `${t[k]} ms` }));
   if (e2e != null) g.append(h("span", { text: "e2e (you → audio)" }), h("span", { text: `${Math.round(e2e)} ms` }));

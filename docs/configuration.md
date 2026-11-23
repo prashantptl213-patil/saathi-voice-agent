@@ -54,6 +54,24 @@ does for you. Every option has a safe default; only `GEMINI_API_KEY` is required
 | `CRICAPI_KEY` | empty | Optional free cricket API key; otherwise web search is used |
 | `CACHE_WEATHER_S` / `CACHE_CRICKET_S` / `CACHE_SEARCH_S` | `600` / `30` / `300` | Tool result cache times (seconds) |
 
+## Local action router (optional)
+
+| Variable | Default | What it does |
+|---|---|---|
+| `ROUTER_ENABLED` | `0` | Turn the FunctionGemma router on. See [router.md](router.md) |
+| `ROUTER_BACKEND` | `transformers` | `transformers` (uses `ROUTER_MODEL`) or `onnx` (uses `ROUTER_ONNX_MODEL`) |
+| `ROUTER_MODEL` | `google/functiongemma-270m-it` | Hugging Face model or local folder (e.g. your fine-tuned checkpoint). Gated: needs `HF_TOKEN` |
+| `ROUTER_ONNX_MODEL` / `ROUTER_ONNX_FILE` | `onnx-community/functiongemma-270m-it-ONNX` / `model_q4.onnx` | ONNX model and file |
+| `ROUTER_TOOLS` | the simple actions (notes, reminders, time, weather, cricket, app and PC actions) | Whitelist of tools the router may call |
+| `ROUTER_MAX_NEW_TOKENS` / `ROUTER_MAX_WORDS` | `128` / `30` | Generation limit; longer requests skip the router |
+| `HF_TOKEN` | empty | Hugging Face token for the gated model |
+
+## App and PC actions
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DESKTOP_ACTIONS` | `auto` | `open_app` and `write_in_notepad` (Notepad, Calculator, Paint, File Explorer, Windows Settings). `auto` = on only on Windows with `HOST` = `127.0.0.1`/`localhost`; `1` = on (Windows only); `0` = off. App actions (theme, panels, mute, new chat, voice mode, websites) are always available |
+
 ## Server, storage and security
 
 | Variable | Default | What it does |

@@ -184,6 +184,9 @@ function onMessage(m) {
     case "speak":
       if (m.turn === app.activeTurn) pendingCaption[m.seq] = m.text;
       break;
+    case "ui_action":
+      if (m.turn === app.activeTurn) uiAction(m.action || {});
+      break;
     case "assistant_done": {
       if (!accept(m.turn)) return;
       const el = turnEl[m.turn];
@@ -193,6 +196,7 @@ function onMessage(m) {
         if (m.citations && m.citations.length) chat.renderCitations(el, m.citations);
         chat.finishMeta(el, m.message_id, new Date().toISOString(), m.timings,
           e2e != null && ti.voice ? e2e + prefs.vad_silence_ms : e2e);
+        if (m.route === "local") chat.markLocal(el, m.router_ms);
         if (m.message_id && turnAudio[m.turn]) msgAudio[m.message_id] = turnAudio[m.turn];
       }
       app.generating = false;
@@ -487,6 +491,55 @@ async function loadOlder() {
   } catch { /* retry on next scroll */ }
   loadingOlder = false;
   $("loadingOlder").hidden = true;
+}
+
+// ====================================================================== app actions (voice commands)
+// Tools in app/tools/actions.py ("dark mode on", "open settings", "YouTube kholo"...) arrive as ui_action messages.
+const PANEL_TAB = { notes: "personal", documents: "docs", settings: "settings", latency: "latency" };
+
+function afterReply(fn) {
+  // wait until the spoken confirmation has finished, so e.g. "new chat" doesn't cut it off
+  const t0 = Date.now();
+  const tick = () => ((app.generating || player.playing) && Date.now() - t0 < 15000 ? setTimeout(tick, 200) : fn());
+  setTimeout(tick, 300);
+}
+
+function openUrl(url, name) {
+  if (!/^https?:\/\//i.test(url || "")) return;
+  const w = window.open(url, "_blank");
+  if (w) { w.opener = null; return; }
+  // the browser blocked the pop-up (it wasn't a click): one tap opens it
+  toast(`Open ${name || url}?`, { timeout: 15000, action: { label: "Open", run: () => window.open(url, "_blank", "noopener") } });
+}
+
+function uiAction(a) {
+  switch (a.type) {
+    case "theme":
+      if (!["dark", "light", "system"].includes(a.mode)) return;
+      savePrefs({ theme: a.mode }); applyTheme(); drawer.syncSettingsForm();
+      break;
+    case "panel":
+      if (a.panel === "close") drawer.close();
+      else if (a.panel === "chats") {
+        const mobile = window.matchMedia("(max-width: 767px)").matches;
+        const shown = mobile ? $("app").classList.contains("sb-mobile-open") : !$("app").classList.contains("sb-collapsed");
+        if (!shown) toggleSidebar();
+      } else if (PANEL_TAB[a.panel]) drawer.open(PANEL_TAB[a.panel]);
+      break;
+    case "mute":
+      setMute(!!a.muted);
+      break;
+    case "voice_mode":
+      if (a.open && !voice.isOpen()) voice.openVoice();
+      else if (!a.open && voice.isOpen()) voice.closeVoice();
+      break;
+    case "new_chat":
+      afterReply(newChat);
+      break;
+    case "open_url":
+      openUrl(a.url, a.name);
+      break;
+  }
 }
 
 // ====================================================================== sidebar / theme / layout

@@ -27,6 +27,7 @@ data/index/
 data/*.db
 data/*.db-*
 data/voice_check/
+data/notepad/
 data/docs/*
 !data/docs/about-me.md
 

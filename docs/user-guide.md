@@ -36,6 +36,23 @@
 Try: *"Kal Bangalore ka mausam?"*, *"Live India score"*, *"Remind me in 10 minutes to drink water"*,
 *"Ek note save karo: doodh lana hai"*, *"Search my documents for rent"*.
 
+### Controlling the app and your PC by voice
+
+| Say | What happens |
+|---|---|
+| "Turn on dark mode", "light mode karo", "theme system pe rakho" | Changes the theme |
+| "Open settings", "open my notes", "show my chats", "close the panel" | Opens or closes a panel |
+| "Start a new chat", "naya chat shuru karo" | Starts a new chat after the reply finishes |
+| "Mute your voice", "awaaz chalu karo" | Text-only replies, or voice back on |
+| "Open voice mode", "close voice mode" | The full-screen voice view |
+| "Open YouTube", "Gmail kholo", "open example.com" | Opens the site in a new tab. If the browser blocks the pop-up, tap **Open** on the notice |
+| "Open calculator", "notepad kholo", "open file explorer" | Opens the program on your PC (*) |
+| "Write in Notepad: buy milk and bread" | Opens Notepad with that text, saved in `data/notepad/` (*) |
+
+(*) Only when Saathi runs on your own Windows PC (`.\run.ps1`). These actions are switched off on a deployed
+server, and when the server is reachable from other devices, so nobody else can open programs on your computer
+(`DESKTOP_ACTIONS` in [configuration](configuration.md)).
+
 ## Your documents
 
 Put PDF, DOCX, TXT, MD, CSV or JSON files in `data/docs/` (or upload them from the panel), then ask about them.

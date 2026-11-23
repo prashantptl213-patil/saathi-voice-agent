@@ -20,7 +20,10 @@ paid services.
 - **Local speech models**: Parakeet (English) and Whisper-Hinglish (Hindi) for speech-to-text, and Supertonic-3
   for speech, with 10 voices that speak both languages.
 - **Tools**: weather, live cricket, web search, notes, reminders, and questions about your own documents with citations.
+- **Voice-controlled app and PC actions**: "dark mode on karo", "open settings", "new chat", "mute",
+  "YouTube kholo", and on your own Windows PC "open calculator" or "write in Notepad: …".
 - **Chat history**: search, pin, rename, regenerate, replay, plus latency details for every turn.
+- **Optional on-device action router** (FunctionGemma-270M): simple commands can skip Gemini. See [docs/router.md](docs/router.md).
 - **Installable app (PWA)** for Android and desktop, with an offline page and a phone-friendly layout.
 - **Ready to deploy**: Docker image, optional password login, and a low-cost Google Cloud Run script.
 
@@ -47,6 +50,7 @@ Use **Chrome or Edge**, click the mic, and allow microphone access. Headphones m
 | [Architecture](docs/architecture.md) | How a voice turn flows, the models, project layout, API and WebSocket protocol |
 | [Configuration](docs/configuration.md) | Every `.env` setting, with defaults |
 | [Development](docs/development.md) | Setup details, tests, latency tuning, benchmarks and evaluation |
+| [Local action router](docs/router.md) | The optional FunctionGemma router: how it decides, checks, results |
 | [Deployment](docs/deployment.md) | Docker, login and security, and [Google Cloud Run](deploy/cloudrun.md) |
 | [Scripts](scripts/README.md) | Helper scripts: model download, benchmarks, evals, icons |
 

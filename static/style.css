@@ -413,3 +413,7 @@ html, body { overflow-x: hidden; overscroll-behavior: none; }
   .banner { left: 8px; right: 8px; transform: none; top: calc(60px + env(safe-area-inset-top)); max-width: none;
     border-radius: 14px; font-size: 13.5px; justify-content: space-between; }
 }
+
+/* "⚡ local" chip on replies answered by the on-device router */
+.local-chip { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); white-space: nowrap; }

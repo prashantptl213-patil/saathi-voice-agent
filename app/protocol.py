@@ -66,7 +66,8 @@ class TurnTimer:
 # ---------------------------------------------------------------------------
 def tool_label(name: str, args: dict) -> str:
     a = args or {}
-    return str(a.get("location") or a.get("query") or a.get("text") or a.get("url") or "")[:40]
+    return str(a.get("location") or a.get("query") or a.get("text") or a.get("url") or a.get("site") or a.get("mode")
+               or a.get("panel") or a.get("app") or "")[:40]
 
 
 def summarize_tool(name: str, args: dict, result) -> dict:
@@ -117,6 +118,13 @@ def summarize_tool(name: str, args: dict, result) -> dict:
             out["summary"] = f"{len(items)} items"
         elif name == "get_current_datetime":
             out["summary"] = result.get("readable", "")
+        elif name in ("set_theme", "open_panel", "set_mute", "voice_mode", "new_chat"):
+            a = result.get("ui_action") or {}
+            out["summary"] = " ".join(f"{k}={v}" for k, v in a.items() if k != "type") or a.get("type", "")
+        elif name == "open_website":
+            out["summary"] = result.get("url", "")
+        elif name in ("open_app", "write_in_notepad"):
+            out["summary"] = result.get("name") or result.get("file") or ""
         else:
             out["summary"] = str(result)[:160]
     except Exception:  # noqa: BLE001
