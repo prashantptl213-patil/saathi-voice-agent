@@ -24,6 +24,8 @@ from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, persist, pwa, security
+from .actions.engine import engine as actions_engine
+from .actions.layer import ActionSession, Outcome
 from .config import ROOT, settings
 from .conversations import ConversationStore, title_from_text
 from .llm import THINKING_LEVELS, Conversation, QuotaExceeded, agent, list_models
@@ -38,8 +40,6 @@ from .protocol import (
     tool_label,
 )
 from .rag import SUPPORTED, rag
-from .router import log_line as router_log_line
-from .router import router
 from .stt import ENGINES as STT_ENGINES
 from .stt import stt
 from .text_utils import SentenceChunker, detect_lang, is_hindi, is_romanized_hindi
@@ -74,8 +74,8 @@ MESSAGES = {
 # ---------------------------------------------------------------------------
 def _load_all() -> None:
     steps = [("stt", stt.load), ("tts", tts.load), ("rag", rag.sync_folder)]
-    if router.enabled:
-        steps.append(("router", router.load))  # FunctionGemma + warm-up; on failure every turn uses Gemini
+    if actions_engine.enabled:
+        steps.append(("actions", actions_engine.load))  # FunctionGemma + warm-up; on failure every turn uses Gemini
     for name, fn in steps:
         load_state[name] = "loading"
         try:
@@ -169,6 +169,7 @@ class Session:
         self.mute = False
         self.last_lang = "en"
         self._pending_metrics: dict[int, TurnTimer] = {}
+        self.actions = ActionSession(self.send)   # voice actions: confirmations, questions, browser round trips
 
     # -- transport ------------------------------------------------------
     async def send(self, obj: dict) -> None:
@@ -323,13 +324,16 @@ class Session:
                          "conversation_id": cid, "regenerate": regenerate, "timings": dict(tm.marks)})
         await self.send({"type": "status", "state": "thinking", "turn": tid})
 
-        if router.enabled and not regenerate:
-            decision = await router.route(text)
+        llm_text = text
+        if not regenerate and (actions_engine.enabled or self.actions.gate.pending or self.actions.clarifier.question):
+            out = await self.actions.handle(text, lang, tid)
             tm.mark("router_done")
-            tm.info.update(route=f"local:{decision.tool}" if decision.routed else "gemini", router=decision.reason)
-            log.info("router: %s", router_log_line(decision))
-            if decision.routed and await self._local_turn(tid, cid, text, lang, decision, tm):
+            tm.info.update(route=f"local:{out.tool or out.reason}" if out.kind == "reply" else "gemini",
+                           router=out.reason)
+            if out.kind == "reply":
+                await self._local_turn(tid, cid, text, lang, out, tm)
                 return
+            llm_text = out.gemini_text or text
             # anything else: the normal Gemini path below, unchanged
 
         st = {"lang": lang, "rewrites": 0, "filler": False, "spoke": False, "audio_sent": False}
@@ -340,7 +344,7 @@ class Session:
         reply: list[str] = []
         tools: dict[int, dict] = {}
         model_used = self.model or agent.model
-        gen = agent.respond(self.conv, text, lang=lang, model=self.model, thinking=self.thinking)
+        gen = agent.respond(self.conv, llm_text, lang=lang, model=self.model, thinking=self.thinking)
 
         def save_reply(interrupted: bool = False, error: str | None = None) -> dict | None:
             body = "".join(reply).strip()
@@ -415,23 +419,20 @@ class Session:
     async def _ui_action(self, tid: int, result) -> None:
         """App-control tools (app/tools/actions.py) return a ui_action for the browser to apply."""
         if isinstance(result, dict) and isinstance(result.get("ui_action"), dict):
-            await self.send({"type": "ui_action", "turn": tid, "action": result["ui_action"]})
+            await self.send({"type": "ui_action", "turn": tid, "id": None, **result["ui_action"]})
 
-    async def _local_turn(self, tid: int, cid: str, text: str, lang: str, d, tm: TurnTimer) -> bool:
-        """Answer a router-approved command on-device: run the tool, speak a template reply.
-        Returns False (-> Gemini) only when a read-only tool's result can't be put into a template."""
-        executed = await router.execute(d, lang)
-        if executed is None:
-            tm.info.update(route="gemini", router="template_fallback")
-            return False
-        result, display, speech = executed
-        tm.mark("first_tool")
-        chip = {"call": 0, "name": d.tool, "args": d.args, "label": tool_label(d.tool, d.args), "local": True}
-        await self.send({"type": "tool", "turn": tid, **chip, "status": "running"})
-        summ = summarize_tool(d.tool, d.args, result)
-        chip.update(status="ok" if summ["ok"] else "error", **summ)
-        await self.send({"type": "tool_result", "turn": tid, **chip})
-        await self._ui_action(tid, result)
+    async def _local_turn(self, tid: int, cid: str, text: str, lang: str, out: Outcome, tm: TurnTimer) -> None:
+        """Speak the action layer's reply (the action already ran, or this is a question / confirmation)."""
+        display, speech = out.display, out.speech
+        chips = []
+        if out.tool:
+            tm.mark("first_tool")
+            chip = {"call": 0, "name": out.tool, "args": out.args, "label": tool_label(out.tool, out.args),
+                    "local": True}
+            summ = summarize_tool(out.tool, out.args, out.result)
+            chip.update(status="ok" if summ["ok"] else "error", **summ)
+            await self.send({"type": "tool_result", "turn": tid, **chip})
+            chips.append(chip)
         await self.send({"type": "assistant_delta", "turn": tid, "text": display})
 
         # templates are already in the right script: no Devanagari rewrite (that would call Gemini)
@@ -440,8 +441,8 @@ class Session:
         speaker = asyncio.create_task(self._speaker(tid, q, tm, st))
         chunker = SentenceChunker(first_min_words=settings.first_chunk_min_words,
                                   first_max_words=settings.first_chunk_max_words)
-        meta = {"lang": lang, "model": "FunctionGemma (local)", "route": "local", "router_ms": d.latency_ms,
-                "tools": [chip], "citations": [], "error": None}
+        meta = {"lang": lang, "model": "FunctionGemma (local)", "route": "local", "router_ms": out.model_ms,
+                "tools": chips, "citations": [], "error": None}
 
         def save(interrupted: bool) -> dict:
             self.conv.add_exchange(text, display)  # Gemini sees this turn in later context
@@ -462,9 +463,8 @@ class Session:
         tm.info["model"] = "functiongemma"
         msg = save(interrupted=False)
         await self.send({"type": "assistant_done", "turn": tid, "message_id": msg["id"], "conversation_id": cid,
-                         "timings": tm.marks, "route": "local", "router_ms": d.latency_ms, "citations": []})
+                         "timings": tm.marks, "route": "local", "router_ms": out.model_ms, "citations": []})
         self._finish_metrics(tid, tm)
-        return True
 
     # -- misc requests ----------------------------------------------------
     async def preview(self, lang: str, voice: str | None, text: str | None = None) -> None:
@@ -571,6 +571,8 @@ async def ws_endpoint(ws: WebSocket) -> None:
                 asyncio.create_task(s.preview(data.get("lang", "en"), data.get("voice"), data.get("text")))
             elif kind == "replay" and str(data.get("text", "")).strip():
                 asyncio.create_task(s.replay(str(data["text"])))
+            elif kind == "action_result":
+                s.actions.resolve(data)
             elif kind == "latency":
                 s.client_metrics(int(data.get("turn") or 0), data)
             elif kind == "reset":
@@ -641,7 +643,7 @@ async def health():
             "fallback": settings.gemini_fallback_model,
             "stt": {"engine": stt.engine, "status": stt.status},
             "tts": {"engine": tts.engine, "sample_rate": tts.sr if tts.ready else None},
-            "docs": len(rag.manifest), "router": router.describe()}
+            "docs": len(rag.manifest), "actions": actions_engine.describe()}
 
 
 @app.get("/api/config")

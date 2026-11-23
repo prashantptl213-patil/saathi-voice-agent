@@ -42,6 +42,18 @@ def _list(name: str, default: str = "") -> list[str]:
     return [w.strip() for w in _env(name, default).split(",") if w.strip()]
 
 
+def _env2(name: str, old: str, default: str = "") -> str:
+    """New setting name first, then its older name."""
+    return _env(name) or _env(old, default)
+
+
+def _int2(name: str, old: str, default: int) -> int:
+    try:
+        return int(_env2(name, old, str(default)))
+    except ValueError:
+        return default
+
+
 def _default_threads() -> int:
     """Physical cores are usually fastest for ONNX/CT2 on laptops (hyper-threads hurt)."""
     try:
@@ -132,20 +144,34 @@ class Settings:
     cache_cricket_s: int = field(default_factory=lambda: _int("CACHE_CRICKET_S", 30))
     cache_search_s: int = field(default_factory=lambda: _int("CACHE_SEARCH_S", 300))
 
-    # --- local action router (FunctionGemma in front of Gemini; off by default) ---
-    router_enabled: bool = field(default_factory=lambda: _bool("ROUTER_ENABLED", False))
-    # transformers: ROUTER_MODEL (gated: accept the license on Hugging Face and set HF_TOKEN)
-    # onnx: ROUTER_ONNX_MODEL / ROUTER_ONNX_FILE via onnxruntime (no gate, no torch needed)
-    router_backend: str = field(default_factory=lambda: _env("ROUTER_BACKEND", "transformers").lower())
-    router_model: str = field(default_factory=lambda: _env("ROUTER_MODEL", "google/functiongemma-270m-it"))
-    router_onnx_model: str = field(default_factory=lambda: _env("ROUTER_ONNX_MODEL", "onnx-community/functiongemma-270m-it-ONNX"))
-    router_onnx_file: str = field(default_factory=lambda: _env("ROUTER_ONNX_FILE", "model_q4.onnx"))
-    router_tools: list[str] = field(default_factory=lambda: _list(
-        "ROUTER_TOOLS", "add_note,list_notes,add_reminder,list_reminders,cancel_reminder,get_current_datetime,"
-                        "get_weather,get_cricket_scores,set_theme,open_panel,new_chat,set_mute,voice_mode,open_website,"
-                        "open_app,write_in_notepad"))
-    router_max_new_tokens: int = field(default_factory=lambda: _int("ROUTER_MAX_NEW_TOKENS", 128))
-    router_max_words: int = field(default_factory=lambda: _int("ROUTER_MAX_WORDS", 30))
+    # --- voice actions: FunctionGemma in front of Gemini (app/actions, docs/actions.md; off by default) ---
+    # ROUTER_* names from earlier versions still work
+    enable_function_actions: bool = field(default_factory=lambda: _bool(
+        "ENABLE_FUNCTION_ACTIONS", _bool("ROUTER_ENABLED", False)))
+    # onnx (default, no login) | transformers (ACTIONS_MODEL, gated: HF_TOKEN) | vllm | ollama (ACTIONS_ENDPOINT)
+    actions_backend: str = field(default_factory=lambda: _env2("ACTIONS_BACKEND", "ROUTER_BACKEND", "onnx").lower())
+    actions_model: str = field(default_factory=lambda: _env2("ACTIONS_MODEL", "ROUTER_MODEL",
+                                                             "google/functiongemma-270m-it"))
+    actions_onnx_model: str = field(default_factory=lambda: _env2(
+        "ACTIONS_ONNX_MODEL", "ROUTER_ONNX_MODEL", "onnx-community/functiongemma-270m-it-ONNX"))
+    actions_onnx_file: str = field(default_factory=lambda: _env2("ACTIONS_ONNX_FILE", "ROUTER_ONNX_FILE",
+                                                                 "model_q4.onnx"))
+    actions_endpoint: str = field(default_factory=lambda: _env("ACTIONS_ENDPOINT").rstrip("/"))
+    actions_endpoint_model: str = field(default_factory=lambda: _env("ACTIONS_ENDPOINT_MODEL"))
+    # which actions the model is offered (empty = all in app/actions/registry.py)
+    actions_allow: list[str] = field(default_factory=lambda: _list("ACTIONS_ALLOW") or _list("ROUTER_TOOLS"))
+    actions_confirm: list[str] = field(default_factory=lambda: _list("ACTIONS_CONFIRM"))   # extra "confirm" actions
+    actions_block: list[str] = field(default_factory=lambda: _list("ACTIONS_BLOCK"))       # never run these
+    actions_url_allowlist: list[str] = field(default_factory=lambda: [d.lower() for d in _list(
+        "ACTIONS_URL_ALLOWLIST", "youtube.com,google.com,wikipedia.org,github.com,whatsapp.com,instagram.com,"
+        "facebook.com,x.com,linkedin.com,amazon.in,flipkart.com,netflix.com,hotstar.com,spotify.com,cricbuzz.com,"
+        "espncricinfo.com,irctc.co.in,reddit.com")])
+    actions_max_new_tokens: int = field(default_factory=lambda: _int2("ACTIONS_MAX_NEW_TOKENS",
+                                                                      "ROUTER_MAX_NEW_TOKENS", 128))
+    actions_max_words: int = field(default_factory=lambda: _int2("ACTIONS_MAX_WORDS", "ROUTER_MAX_WORDS", 30))
+    actions_confirm_timeout_s: float = field(default_factory=lambda: _float("ACTIONS_CONFIRM_TIMEOUT_S", 15))
+    actions_result_timeout_s: float = field(default_factory=lambda: _float("ACTIONS_RESULT_TIMEOUT_S", 4))
+    actions_log_pii: bool = field(default_factory=lambda: _bool("ACTIONS_LOG_PII", False))
 
     # --- action tools (app/tools/actions.py) ---
     # open_app / write_in_notepad: auto = only on Windows with HOST bound to this machine; 1 = on (Windows); 0 = off

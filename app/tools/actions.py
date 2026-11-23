@@ -3,7 +3,7 @@ server runs on your own Windows PC, open desktop apps or write text into Notepad
 
 App actions don't run on the server. The tool returns {"ok": true, "ui_action": {...}} and the server forwards
 that to the browser as a `ui_action` WebSocket message (app/main.py), where static/js/main.js applies it.
-So they work the same whether Gemini or the local router (FunctionGemma) picked the tool.
+So they work the same whether Gemini or FunctionGemma (app/actions) picked the tool.
 
 Desktop actions (open_app, write_in_notepad) are only registered when DESKTOP_ACTIONS allows it. The default
 `auto` turns them on only on Windows with the server bound to this machine (HOST=127.0.0.1/localhost), so a
@@ -55,8 +55,9 @@ def resolve_site(site: str) -> tuple[str, str] | None:
     return None
 
 
-def _ui(action: dict, **extra) -> dict:
-    return {"ok": True, "ui_action": action, **extra}
+def _ui(action: str, args: dict, **extra) -> dict:
+    """The browser executor (static/js/actions/executor.js) runs `action` with `args`."""
+    return {"ok": True, "ui_action": {"name": action, "args": args}, **extra}
 
 
 @registry.register("Switch the app's colour theme: dark mode, light mode, or follow the system setting.",
@@ -64,7 +65,7 @@ def _ui(action: dict, **extra) -> dict:
 def set_theme(mode: str) -> dict:
     if mode not in ("dark", "light", "system"):
         return {"error": f"unknown theme {mode!r}"}
-    return _ui({"type": "theme", "mode": mode}, mode=mode)
+    return _ui("set_theme", {"mode": mode}, mode=mode)
 
 
 @registry.register("Open a panel of the app: notes (notes and reminders), documents, settings, latency, or chats "
@@ -74,24 +75,24 @@ def set_theme(mode: str) -> dict:
 def open_panel(panel: str) -> dict:
     if panel not in (*PANELS, "close"):
         return {"error": f"unknown panel {panel!r}"}
-    return _ui({"type": "panel", "panel": panel}, panel=panel)
+    return _ui("open_panel", {"panel": panel}, panel=panel)
 
 
 @registry.register("Start a new, empty chat (conversation).")
 def new_chat() -> dict:
-    return _ui({"type": "new_chat"})
+    return _ui("new_chat", {})
 
 
 @registry.register("Mute or unmute the assistant's spoken voice replies (muted = text only).",
                    {"muted": {"type": "boolean", "description": "true to mute, false to unmute."}}, ["muted"])
 def set_mute(muted: bool) -> dict:
-    return _ui({"type": "mute", "muted": bool(muted)}, muted=bool(muted))
+    return _ui("set_mute", {"muted": bool(muted)}, muted=bool(muted))
 
 
 @registry.register("Open or close the full-screen voice mode.",
                    {"open": {"type": "boolean", "description": "true to open, false to close."}}, ["open"])
 def voice_mode(open: bool) -> dict:  # noqa: A002 (the argument name the model sees)
-    return _ui({"type": "voice_mode", "open": bool(open)}, open=bool(open))
+    return _ui("voice_mode", {"open": bool(open)}, open=bool(open))
 
 
 @registry.register("Open a website in a new browser tab, e.g. YouTube, Gmail, Wikipedia or a domain like example.com.",
@@ -102,7 +103,11 @@ def open_website(site: str) -> dict:
         name, url = site.strip(), f"https://www.google.com/search?q={quote_plus(site.strip())}"
     else:
         name, url = hit
-    return _ui({"type": "open_url", "url": url, "name": name}, name=name, url=url)
+    from ..actions.validator import url_allowed
+
+    if not url_allowed(url):
+        return {"error": f"{name} is not on the list of sites I may open (ACTIONS_URL_ALLOWLIST)"}
+    return _ui("open_url", {"url": url, "name": name}, name=name, url=url)
 
 
 # -- desktop actions (your own Windows PC only) --------------------------------

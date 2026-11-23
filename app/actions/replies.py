@@ -1,6 +1,6 @@
-"""Bilingual reply templates for router-handled turns (English, or Devanagari Hindi for Hindi/Hinglish input).
+"""Bilingual reply templates for turns answered by the action layer (English, or Devanagari Hindi for Hindi/Hinglish input).
 
-render() returns (display_text, speech_text), or None when a template can't say it well (the router then hands
+render() returns (display_text, speech_text), or None when a template can't say it well (the action layer then hands
 read-only turns to Gemini). Free text the user dictated (note contents) is shown on screen but not read out
 in Hindi, because romanized text sounds wrong in the Hindi voice.
 """
@@ -10,7 +10,7 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from .config import settings
+from ..config import settings
 
 HI_DAYS = ["सोमवार", "मंगलवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार"]
 HI_MONTHS = ["जनवरी", "फ़रवरी", "मार्च", "अप्रैल", "मई", "जून", "जुलाई", "अगस्त", "सितंबर", "अक्टूबर", "नवंबर", "दिसंबर"]
@@ -253,11 +253,6 @@ def _voice_mode(args, result, lang, extra):
     return _same("वॉइस मोड बंद कर दिया।" if lang == "hi" else "Voice mode closed.")
 
 
-def _open_website(args, result, lang, extra):
-    name = result.get("name") or "the website"
-    return _same(f"{name} खोल रही हूँ।" if lang == "hi" else f"Opening {name}.")
-
-
 def _open_app(args, result, lang, extra):
     app = result.get("app", "")
     return _same(f"{_HI_APPS.get(app, result.get('name'))} खोल दिया।" if lang == "hi" else f"Opened {result.get('name')}.")
@@ -269,9 +264,159 @@ def _write_in_notepad(args, result, lang, extra):
     return f"Written in Notepad: {args.get('text', '')}", "Done, it's written in Notepad."
 
 
+# -- web actions (results come back from the browser executor) --------------------------------
+# name -> (English, Hindi); {placeholders} are filled from the action's arguments and result.
+# Typed values (fill_field's value) are never read out: they may be personal.
+WEB = {
+    "open_page": ("Opened {page_name}.", "{page_name} खोल दिया।"),
+    "open_url": ("Opening {name}.", "{name} खोल रही हूँ।"),
+    "go_back": ("Went back.", "पिछले पेज पर ले गई।"),
+    "go_forward": ("Went forward.", "अगले पेज पर ले गई।"),
+    "refresh_page": ("Reloading the page.", "पेज रीलोड कर रही हूँ।"),
+    "switch_tab": ("Switched to {tab_name}.", "{tab_name} टैब खोल दिया।"),
+    "click_element": ("Clicked {label}.", "{label} पर क्लिक कर दिया।"),
+    "fill_field": ("Filled in {field_name}.", "{field_name} भर दिया।"),
+    "clear_field": ("Cleared {field_name}.", "{field_name} साफ़ कर दिया।"),
+    "select_option": ("Selected {option}.", "{option} चुन लिया।"),
+    "scroll_to_section": ("Here's {section_name}.", "{section_name} पर पहुँच गए।"),
+    "submit_form": ("Submitted.", "सबमिट कर दिया।"),
+    "filter_results": ("Showing only {value}.", "सिर्फ़ {value} दिखा रही हूँ।"),
+    "sort_results": ("Sorted by {field}.", "{field} के हिसाब से लगा दिया।"),
+    "clear_filters": ("Filters cleared.", "फ़िल्टर हटा दिए।"),
+    "open_result": ("Opened result {index}.", "{index} नंबर वाला खोल दिया।"),
+    "zoom": ("Zoom is now {level} percent.", "ज़ूम {level} प्रतिशत कर दिया।"),
+}
+_HI_SIZE = {"small": "अक्षर छोटे कर दिए।", "medium": "अक्षर सामान्य कर दिए।", "large": "अक्षर बड़े कर दिए।"}
+_LANG_REPLY = {"english": ("I'll use English now.", "अब मैं इंग्लिश में बात करूँगी।"),
+               "hindi": ("I'll speak Hindi now.", "अब मैं हिंदी में बात करूँगी।"),
+               "auto": ("I'll reply in whichever language you speak.", "आप जिस भाषा में बोलेंगे, उसी में जवाब दूँगी।")}
+
+
+def _web(name):
+    def fn(args, result, lang, extra):
+        en, hi = WEB[name]
+        return _same((hi if lang == "hi" else en).format(**{**args, **extra, **result}))
+    return fn
+
+
+def _toggle(args, result, lang, extra):
+    f, on = args["field_name"], args["state"] == "on"
+    if lang == "hi":
+        return _same(f"{f} {'चालू' if on else 'बंद'} कर दिया।")
+    return _same(f"Turned {'on' if on else 'off'} {f}.")
+
+
+def _scroll(args, result, lang, extra):
+    up = args.get("direction") == "up"
+    edge = args.get("amount") in ("top", "bottom")
+    if lang == "hi":
+        return _same(("सबसे " if edge else "") + ("ऊपर" if up else "नीचे") + " स्क्रॉल कर दिया।")
+    return _same(f"Scrolled {'to the ' + args['amount'] if edge else 'up' if up else 'down'}.")
+
+
+def _search(args, result, lang, extra):
+    n, q = result.get("count"), args["query"]
+    if lang == "hi":
+        return _same(f"{q} के {n} नतीजे मिले।" if n is not None else f"{q} खोज रही हूँ।")
+    return _same(f"Found {n} result{'s' * (n != 1)} for {q}." if n is not None else f"Searching for {q}.")
+
+
+def _read_page(args, result, lang, extra):
+    text = (result.get("text") or "").strip()
+    if not text:
+        return _same("इस पेज पर पढ़ने के लिए कुछ नहीं है।" if lang == "hi" else "There's nothing to read on this page.")
+    return text, text
+
+
+def _font(args, result, lang, extra):
+    return _same(_HI_SIZE[args["size"]] if lang == "hi" else f"Text size set to {args['size']}.")
+
+
+def _language(args, result, lang, extra):
+    en, hi = _LANG_REPLY[args["language"]]
+    return _same(hi if lang == "hi" else en)
+
+
+def _undo(args, result, lang, extra):
+    if result.get("nothing"):
+        return _same("वापस करने के लिए कुछ नहीं है।" if lang == "hi" else "There's nothing to undo.")
+    return _same("पिछला काम वापस कर दिया।" if lang == "hi" else "Undone.")
+
+
+HELP = ("I can change the theme, text size or language, scroll, click buttons, fill in fields, search your chats, "
+        "open websites, read the page aloud, save notes and reminders, and tell you the time, weather or cricket "
+        "scores. Just say it.",
+        "मैं थीम, अक्षरों का साइज़ या भाषा बदल सकती हूँ, स्क्रॉल कर सकती हूँ, बटन दबा सकती हूँ, फ़ील्ड भर सकती हूँ, "
+        "चैट खोज सकती हूँ, वेबसाइट खोल सकती हूँ, पेज पढ़कर सुना सकती हूँ, नोट्स और रिमाइंडर सेव कर सकती हूँ, और "
+        "समय, मौसम या क्रिकेट स्कोर बता सकती हूँ। बस बोलिए।")
+
+
+def _help(args, result, lang, extra):
+    return _same(HELP[1] if lang == "hi" else HELP[0])
+
+
 RENDERERS.update(set_theme=_set_theme, open_panel=_open_panel, new_chat=_new_chat, set_mute=_set_mute,
-                 voice_mode=_voice_mode, open_website=_open_website, open_app=_open_app,
-                 write_in_notepad=_write_in_notepad)
+                 voice_mode=_voice_mode, open_app=_open_app,
+                 write_in_notepad=_write_in_notepad, toggle_checkbox=_toggle, scroll=_scroll, search=_search,
+                 read_page_aloud=_read_page, set_font_size=_font, set_language=_language,
+                 undo_last_action=_undo, get_help=_help, **{n: _web(n) for n in WEB})
+
+
+# -- questions and short answers of the action layer -------------------------------------------
+_SLOT = {"label": ("Which one should I click?", "किस पर क्लिक करूँ?"),
+         "field_name": ("Which field?", "कौन-सा फ़ील्ड?"),
+         "value": ("What should I type?", "क्या लिखूँ?"),
+         "option": ("Which option?", "कौन-सा ऑप्शन?"),
+         "query": ("What should I search for?", "क्या खोजूँ?"),
+         "page_name": ("Which page?", "कौन-सा पेज?"),
+         "tab_name": ("Which tab?", "कौन-सा टैब?"),
+         "section_name": ("Which section?", "कौन-सा सेक्शन?"),
+         "form_name": ("Which form?", "कौन-सा फ़ॉर्म?"),
+         "text": ("What should I write?", "क्या लिखूँ?"),
+         "level": ("What zoom level, in percent?", "ज़ूम कितने प्रतिशत करूँ?"),
+         "index": ("Which number?", "कौन-सा नंबर?")}
+LINES = {
+    "cancelled": ("Okay, I won't.", "ठीक है, नहीं करूँगी।"),
+    "nothing_pending": ("There's nothing waiting for a yes right now.", "अभी कुछ भी पुष्टि के लिए रुका नहीं है।"),
+    "rate_limited": ("You've asked for that several times just now. Give it a moment.",
+                     "यह अभी कई बार हो चुका है, थोड़ा रुकिए।"),
+    "blocked": ("I'm not allowed to do that here.", "यह काम यहाँ करने की इजाज़त नहीं है।"),
+}
+
+
+def line(key: str, lang: str) -> tuple[str, str]:
+    en, hi = LINES[key]
+    return _same(hi if lang == "hi" else en)
+
+
+def ask_slot(slot: str, lang: str) -> tuple[str, str]:
+    en, hi = _SLOT.get(slot, (f"Which {slot.replace('_', ' ')}?", "कौन-सा?"))
+    return _same(hi if lang == "hi" else en)
+
+
+def _join(items: list[str], lang: str) -> str:
+    items = [f"“{i}”" for i in items[:4]]
+    if len(items) == 1:
+        return items[0]
+    return ", ".join(items[:-1]) + (" और " if lang == "hi" else " and ") + items[-1]
+
+
+def ask_which(options: list[str], lang: str) -> tuple[str, str]:
+    lst = _join(options, lang)
+    return _same(f"मुझे {lst} मिले। कौन-सा?" if lang == "hi" else f"I found {lst}. Which one?")
+
+
+def not_found(what: str, lang: str) -> tuple[str, str]:
+    return _same(f"इस पेज पर “{what}” नहीं मिला।" if lang == "hi" else f"I couldn't find “{what}” on this page.")
+
+
+def ask_confirm(name: str, args: dict, lang: str) -> tuple[str, str]:
+    if name == "submit_form":
+        f = args.get("form_name", "")
+        return _same(f"{f} फ़ॉर्म सबमिट कर दूँ? हाँ या ना बोलिए।" if lang == "hi"
+                     else f"Should I submit the {f} form? Say yes or no.")
+    what = name.replace("_", " ")
+    return _same(f"क्या मैं {what} करूँ? हाँ या ना बोलिए।" if lang == "hi" else f"Should I {what}? Say yes or no.")
 
 
 def render(tool: str, args: dict, result: Any, lang: str, extra: dict | None = None) -> tuple[str, str] | None:

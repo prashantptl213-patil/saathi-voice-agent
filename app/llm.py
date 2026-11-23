@@ -94,7 +94,7 @@ class Conversation:
         return conv
 
     def add_exchange(self, user_text: str, model_text: str) -> None:
-        """Record a turn answered outside Gemini (the local router) as plain text, so Gemini keeps the context."""
+        """Record a turn answered outside Gemini (the voice action layer) as plain text, so Gemini keeps the context."""
         from google.genai import types
 
         if self.contents and self.contents[-1].role == "user":  # keep strict user/model alternation

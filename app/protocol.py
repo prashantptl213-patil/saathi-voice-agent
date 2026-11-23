@@ -79,6 +79,10 @@ def summarize_tool(name: str, args: dict, result) -> dict:
     if "error" in result:
         out["summary"] = str(result["error"])[:200]
         return out
+    if "status" in result:  # a browser action's result (static/js/actions/executor.js)
+        out["ok"] = result["status"] == "ok"
+        out["summary"] = str(result.get("detail") or result["status"])[:160]
+        return out
     try:
         if name == "get_weather":
             now = result.get("now", {})
@@ -119,8 +123,8 @@ def summarize_tool(name: str, args: dict, result) -> dict:
         elif name == "get_current_datetime":
             out["summary"] = result.get("readable", "")
         elif name in ("set_theme", "open_panel", "set_mute", "voice_mode", "new_chat"):
-            a = result.get("ui_action") or {}
-            out["summary"] = " ".join(f"{k}={v}" for k, v in a.items() if k != "type") or a.get("type", "")
+            a = (result.get("ui_action") or {}).get("args") or {}
+            out["summary"] = " ".join(f"{k}={v}" for k, v in a.items()) or name.replace("_", " ")
         elif name == "open_website":
             out["summary"] = result.get("url", "")
         elif name in ("open_app", "write_in_notepad"):
