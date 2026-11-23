@@ -1,0 +1,100 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Voice Agent (server)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "app.main",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "env": { "PYTHONUTF8": "1", "HF_HUB_DISABLE_SYMLINKS_WARNING": "1" },
+      "justMyCode": true
+    },
+    {
+      "name": "Agent text chat (no audio)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "app.llm",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "env": { "PYTHONUTF8": "1", "PRELOAD_MODELS": "0" }
+    },
+    {
+      "name": "Tests (pytest)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["-q"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "env": { "PYTHONUTF8": "1", "PRELOAD_MODELS": "0" }
+    },
+    {
+      "name": "Bench: latency (STT+TTS only, no quota)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/bench_latency.py",
+      "args": ["--no-llm", "--runs", "2"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "env": { "PYTHONUTF8": "1" }
+    },
+    {
+      "name": "Bench: latency (full, with Gemini)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/bench_latency.py",
+      "args": ["--runs", "1", "--delay", "3"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "env": { "PYTHONUTF8": "1" }
+    },
+    {
+      "name": "Eval: STT WER/CER",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/eval_stt.py",
+      "args": ["--engines", "hinglish-ct2,parakeet,hybrid"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "env": { "PYTHONUTF8": "1" }
+    },
+    {
+      "name": "Eval: agent tools + language",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/eval_agent.py",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "env": { "PYTHONUTF8": "1" }
+    },
+    {
+      "name": "Make eval audio (Supertonic)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/make_eval_audio.py",
+      "args": ["--keep"],
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "env": { "PYTHONUTF8": "1" }
+    },
+    {
+      "name": "System check",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/check_system.py",
+      "cwd": "${workspaceFolder}",
+      "python": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "console": "integratedTerminal",
+      "env": { "PYTHONUTF8": "1" }
+    }
+  ]
+}

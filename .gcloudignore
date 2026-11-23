@@ -1,0 +1,27 @@
+# Files NOT uploaded to Cloud Build (keeps the upload ~5 MB and secret-free)
+.git
+.github
+.gcloudignore
+.venv/
+venv/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+.vscode/
+.env
+.env.*
+!.env.example
+data/*
+!data/docs/
+data/docs/*
+!data/docs/about-me.md
+tests/
+backup-*/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# fetched at build time by the Dockerfile
+static/vendor/
+docs/

@@ -1,0 +1,19 @@
+[project]
+name = "saathi-voice-agent"
+version = "1.0.0"
+description = "Hindi/Hinglish/English voice-to-voice assistant (FastAPI + Gemini + local STT/TTS)"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["data", ".venv"]
+
+[tool.ruff.lint]
+# E/W = pycodestyle, F = pyflakes (real bugs: undefined names, unused imports), I = import order, B = bugbear
+select = ["E", "W", "F", "I", "B"]
+ignore = ["E501", "E731", "B008", "B905"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

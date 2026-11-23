@@ -1,0 +1,738 @@
+// Saathi front-end entry: WebSocket protocol, turn/state machine, voice controls, wiring.
+import { api } from "./api.js";
+import { KIND, parseFrame, player } from "./audio.js";
+import * as chat from "./chat.js";
+import { $, h, debounce, escapeHtml, setIcon } from "./dom.js";
+import * as drawer from "./drawer.js";
+import * as mic from "./mic.js";
+import * as pwa from "./pwa.js";
+import * as sidebar from "./sidebar.js";
+import { app, emit, on, prefs, savePrefs } from "./state.js";
+import { toast } from "./toast.js";
+import * as voice from "./voice.js";
+
+const SUGGESTIONS = [
+  ["Kal Bangalore ka mausam?", "Weather · Hinglish"],
+  ["Live India score", "Cricket"],
+  ["Remind me in 10 min to drink water", "Reminder"],
+  ["Search my documents for rent", "Your documents"],
+  ["आज की बड़ी खबरें क्या हैं?", "News · हिंदी"],
+  ["Ek note save karo: doodh lana hai", "Notes · Hinglish"],
+];
+const micBtn = $("micBtn"), input = $("input"), sendBtn = $("sendBtn");
+
+// ====================================================================== websocket
+let ws = null, retries = 0, retryTimer = null;
+// Idle auto-disconnect (IDLE_DISCONNECT_MIN on the server): on Cloud Run an open WebSocket is billed the whole
+// time, so after N idle minutes we close it and wait for the user to come back. Any click or key reconnects.
+let paused = false, lastActive = Date.now();
+function markActive() {
+  lastActive = Date.now();
+  if (paused) resume();
+}
+function resume() {
+  paused = false;
+  lastActive = Date.now();
+  hideBanner("reconnect");
+  connect();
+}
+setInterval(() => {
+  const min = app.config?.idle_disconnect_min || 0;
+  if (!min || paused || !ws || ws.readyState !== 1 || app.generating) return;
+  if (Date.now() - lastActive > min * 60000) {
+    paused = true;
+    ws.close(4000, "idle");
+  }
+}, 30000);
+for (const ev of ["pointerdown", "keydown", "touchstart"]) document.addEventListener(ev, markActive, { passive: true });
+
+function connect() {
+  clearTimeout(retryTimer);
+  ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => {
+    app.connected = true;
+    retries = 0;
+    $("connDot").className = "dot on";
+    $("connText").textContent = "Connected";
+    hideBanner("reconnect");
+  };
+  ws.onclose = (e) => {
+    if (e.code === 4401) { location.href = "/login"; return; }  // session expired / logged out
+    if (paused) {
+      app.connected = false;
+      app.generating = false;
+      $("connDot").className = "dot wait";
+      $("connText").textContent = "Paused";
+      showBanner("reconnect", `Paused after ${app.config?.idle_disconnect_min} idle minutes to save server cost. Reminders won't ring while paused.`,
+        "warn", { label: "Reconnect", run: resume });
+      setUi(restState());
+      return;
+    }
+    const was = app.connected;
+    app.connected = false;
+    app.generating = false;
+    $("connDot").className = "dot wait";
+    $("connText").textContent = "Reconnecting…";
+    const delay = Math.min(10000, 1000 * 2 ** retries++);
+    showBanner("reconnect", `Connection lost — reconnecting in ${Math.round(delay / 1000)} s…`, "warn",
+      { label: "Retry now", run: connect });
+    if (was) setUi(restState());
+    retryTimer = setTimeout(connect, delay);
+  };
+  ws.onmessage = (e) => {
+    if (e.data instanceof ArrayBuffer) onAudio(parseFrame(e.data));
+    else onMessage(JSON.parse(e.data));
+  };
+}
+
+function send(obj) {
+  if (ws && ws.readyState === 1) { ws.send(JSON.stringify(obj)); return true; }
+  return false;
+}
+
+function sendSettings() {
+  send({ type: "settings", voice_en: prefs.voice_en, voice_hi: prefs.voice_hi, speed: prefs.speed,
+    lang_mode: prefs.lang_mode, mute: prefs.mute, stt_engine: prefs.stt_engine || undefined,
+    model: prefs.model || undefined, thinking: prefs.thinking || "default" });
+}
+
+// ====================================================================== turn bookkeeping
+const turnEl = {};          // turn -> assistant <article>
+const turnAudio = {};       // turn -> [{pcm, sr}] for replay
+const msgAudio = {};        // message id -> chunks
+const turnInfo = {};        // turn -> {start, upload, firstAudio, engine, text}
+let pendingStart = null;    // performance.now() when we sent audio/text (no turn id yet)
+let pendingVoice = false;   // that pending turn was spoken (e2e then includes the VAD silence wait)
+let pendingBarge = null;    // echo guard: speech during playback not yet confirmed
+let ignoreSpeech = false;
+let textPending = false;
+
+/** Accept a message for `turn` unless it is stale. `claim` = this message starts the turn we just
+ *  sent (transcribing / transcript), so it takes over the pending start time for latency. */
+function accept(turn, claim = false) {
+  if (turn === undefined || turn === null) return true;
+  if (turn < app.dropBelow) return false;
+  if (turn > app.activeTurn) app.activeTurn = turn;
+  if (claim && pendingStart !== null && turn === app.activeTurn && !(turnInfo[turn] && turnInfo[turn].start)) {
+    turnInfo[turn] = { ...(turnInfo[turn] || {}), start: pendingStart, voice: pendingVoice };
+    pendingStart = null;
+    pendingVoice = false;
+  }
+  return true;
+}
+
+function info(turn) { return (turnInfo[turn] = turnInfo[turn] || {}); }
+
+function onMessage(m) {
+  switch (m.type) {
+    case "hello": {
+      $("assistantName").textContent = m.assistant;
+      $("avatarLetter").textContent = (m.assistant || "S")[0];
+      setModelBadge(m.model);
+      sendSettings();
+      send({ type: "bind", conversation_id: app.conversationId });
+      showLoad(m.load);
+      break;
+    }
+    case "bound":
+      app.activeTurn = m.turn;
+      app.dropBelow = m.turn + 1;
+      break;
+    case "status":
+      if (!accept(m.turn, m.state === "transcribing")) return;
+      if (m.state === "transcribing") { info(m.turn).upload = performance.now(); setUi("transcribing"); }
+      else if (m.state === "thinking") setUi("thinking");
+      else if (m.state === "idle") {
+        app.generating = false;
+        textPending = false;
+        updateSend();
+        if (!player.playing) setUi(restState());
+        if (m.note) caption(`<b>Didn’t catch that</b> — please try again`);
+      }
+      break;
+    case "stt_rejected":
+      if (!accept(m.turn, true)) return;
+      caption(`<b>Didn’t catch that</b>${m.raw ? ` (“${escapeHtml(m.raw)}”)` : ""} — please try again`);
+      break;
+    case "transcript": {
+      if (!accept(m.turn, true)) return;
+      app.generating = true;
+      textPending = false;
+      info(m.turn).engine = m.stt && m.stt.engine;
+      info(m.turn).text = m.text;
+      if (!m.regenerate) chat.append(chat.userMessage({ id: m.message_id, text: m.normalized, raw_text: m.text,
+        meta: { lang: m.lang, stt: m.stt }, created_at: new Date().toISOString() }));
+      turnEl[m.turn] = chat.append(chat.assistantMessage());
+      caption(`You said: <b>${escapeHtml(m.text)}</b>`);
+      if (m.conversation_id) sidebar.touch(m.conversation_id);
+      updateSend();
+      break;
+    }
+    case "assistant_delta":
+      if (m.turn !== app.activeTurn || !turnEl[m.turn]) return;
+      chat.appendDelta(turnEl[m.turn], m.text);
+      break;
+    case "tool":
+    case "tool_result":
+      if (m.turn !== app.activeTurn || !turnEl[m.turn]) return;
+      chat.addTool(turnEl[m.turn], m);
+      if (m.type === "tool") caption(`Using <b>${escapeHtml((chat.TOOL_META[m.name] || ["", m.name])[1])}</b>…`);
+      if (m.type === "tool_result" && /note|reminder/.test(m.name)) drawer.refreshPersonal();
+      if (m.citations && m.citations.length) chat.renderCitations(turnEl[m.turn], m.citations);
+      break;
+    case "speak":
+      if (m.turn === app.activeTurn) pendingCaption[m.seq] = m.text;
+      break;
+    case "assistant_done": {
+      if (!accept(m.turn)) return;
+      const el = turnEl[m.turn];
+      const ti = info(m.turn);
+      const e2e = ti.firstAudio && ti.start ? ti.firstAudio - ti.start : null;
+      if (el) {
+        if (m.citations && m.citations.length) chat.renderCitations(el, m.citations);
+        chat.finishMeta(el, m.message_id, new Date().toISOString(), m.timings,
+          e2e != null && ti.voice ? e2e + prefs.vad_silence_ms : e2e);
+        if (m.message_id && turnAudio[m.turn]) msgAudio[m.message_id] = turnAudio[m.turn];
+      }
+      app.generating = false;
+      updateSend();
+      if (m.model) setModelBadge(m.model);
+      if (!player.playing) setUi(restState());
+      const entry = { turn: m.turn, timings: m.timings, engine: ti.engine, text: ti.text,
+        e2e: e2e != null ? e2e + (ti.voice ? prefs.vad_silence_ms : 0) : null,
+        upload: ti.upload && ti.start ? ti.upload - ti.start : 0, vadSilence: ti.voice ? prefs.vad_silence_ms : 0 };
+      drawer.recordLatency(entry);
+      send({ type: "latency", turn: m.turn, e2e_ms: e2e != null ? Math.round(e2e) : null,
+        upload_ms: entry.upload ? Math.round(entry.upload) : null, vad_silence_ms: ti.voice ? prefs.vad_silence_ms : 0 });
+      break;
+    }
+    case "conversation_created":
+      app.conversationId = m.conversation.id;
+      setHash(m.conversation.id);
+      sidebar.upsert(m.conversation);
+      document.title = `${m.conversation.title} · Saathi`;
+      break;
+    case "conversation_updated":
+      sidebar.upsert(m.conversation);
+      if (m.conversation.id === app.conversationId) document.title = `${m.conversation.title} · Saathi`;
+      break;
+    case "reminder":
+      toast(`⏰ ${m.text}`, { type: "reminder", timeout: 20000 });
+      drawer.refreshPersonal();
+      break;
+    case "model_fallback":
+      if ($("modelBadge").textContent !== m.model) toast(`Main model is busy or out of quota — using ${m.model} for now.`, { type: "warn" });
+      setModelBadge(m.model);
+      break;
+    case "error":
+      if (m.code === "quota") toast("Gemini free-tier quota exceeded (main and fallback model). Try again in a minute.", { type: "error", timeout: 10000 });
+      else toast(m.text || "Something went wrong", { type: "error", timeout: 8000 });
+      textPending = false;
+      updateSend();
+      break;
+    case "notice":
+      if (m.stt) toast(m.stt, { type: "info" });
+      break;
+  }
+}
+
+// ====================================================================== audio frames
+const pendingCaption = {};
+
+function onAudio(f) {
+  if (f.kind === KIND.REPLY || f.kind === KIND.FILLER) {
+    if (f.turn !== app.activeTurn || f.turn < app.dropBelow || prefs.mute) return; // stale or muted
+    const at = player.play(f.pcm, f.sr);
+    const ti = info(f.turn);
+    if (f.kind === KIND.REPLY) {
+      if (!ti.firstAudio) ti.firstAudio = at;
+      (turnAudio[f.turn] = turnAudio[f.turn] || []).push({ pcm: f.pcm, sr: f.sr });
+      const text = pendingCaption[f.seq];
+      if (text) setTimeout(() => { if (app.ui === "speaking" || player.playing) caption(escapeHtml(text)); }, Math.max(0, at - performance.now()));
+    } else if (!ti.firstAudio) ti.firstAudio = at;  // filler counts as "first audio" for e2e
+    return;
+  }
+  if (prefs.mute && f.kind === KIND.REMINDER) return;
+  player.play(f.pcm, f.sr); // reminder / preview / replay
+}
+
+player.onStart = () => setUi("speaking");
+player.onIdle = () => { if (!app.generating) setUi(restState()); else setUi("thinking"); };
+
+// ====================================================================== UI state
+const MIC_LABEL = {
+  idle: "Start listening", listening: "Stop listening", hearing: "Listening to you", transcribing: "Transcribing",
+  thinking: "Thinking", speaking: "Speaking — talk or press Esc to interrupt",
+};
+
+function restState() { return app.listening ? "listening" : "idle"; }
+
+function setUi(s) {
+  app.ui = s;
+  micBtn.dataset.state = s;
+  micBtn.setAttribute("aria-label", prefs.mic_mode === "ptt" ? "Hold to talk" : MIC_LABEL[s]);
+  voice.setState(s);
+  if (voice.isOpen()) pwa.keepAwake(s !== "idle");   // screen stays on while voice mode is busy
+  if (s === "listening") caption(prefs.mic_mode === "ptt" ? "Hold the mic or <kbd>Space</kbd> to talk" : "Listening… just speak");
+  else if (s === "hearing") caption("Hearing you…");
+  else if (s === "transcribing") caption("Transcribing…");
+  else if (s === "idle" && !$("caption").innerHTML.includes("catch")) caption("");
+  updateSend();
+}
+
+function caption(html) {
+  $("caption").innerHTML = html;
+  voice.setCaption(html);
+}
+
+function updateSend() {
+  const busy = app.generating || player.playing;
+  sendBtn.classList.toggle("stop", busy);
+  sendBtn.innerHTML = "";
+  if (busy) { sendBtn.append(iconEl("stop")); sendBtn.setAttribute("aria-label", "Stop"); sendBtn.disabled = false; }
+  else if (textPending) { sendBtn.append(h("span", { class: "spin", "aria-hidden": "true" })); sendBtn.setAttribute("aria-label", "Sending"); sendBtn.disabled = true; }
+  else { sendBtn.append(iconEl("up")); sendBtn.setAttribute("aria-label", "Send message"); sendBtn.disabled = !input.value.trim(); }
+}
+
+function iconEl(name) { const s = h("span"); s.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`; return s.firstChild; }
+
+function setModelBadge(model) { $("modelBadge").textContent = model || ""; $("modelBadge").title = `Gemini model: ${model}`; }
+
+// ====================================================================== interrupt / stop
+function interrupt() {
+  player.stop();
+  const el = turnEl[app.activeTurn];
+  if (el && !el.classList.contains("done")) { el.classList.add("interrupted"); chat.finishMeta(el, null, null, null, null); }
+  if (app.generating || app.ui === "thinking" || app.ui === "transcribing") send({ type: "interrupt" });
+  app.dropBelow = app.activeTurn + 1;
+  app.generating = false;
+  textPending = false;
+  pendingBarge = null;
+  setUi(restState());
+}
+
+// ====================================================================== mic events
+function echoGuardActive() { return prefs.echo_guard && !app.headphones && player.playing; }
+
+on("speech-start", () => {
+  ignoreSpeech = false;
+  if (player.playing || app.generating) {
+    if (!prefs.barge_in) { ignoreSpeech = true; return; }
+    if (echoGuardActive()) { pendingBarge = { n: 0 }; return; }  // confirm in vad-prob
+    interrupt();
+  }
+  setUi("hearing");
+});
+
+on("vad-prob", (p) => {
+  if (!pendingBarge) return;
+  pendingBarge.n = p > 0.85 ? pendingBarge.n + 1 : Math.max(0, pendingBarge.n - 1);
+  if (pendingBarge.n >= 3) { pendingBarge = null; interrupt(); setUi("hearing"); }
+});
+
+on("speech-end", ({ audio }) => {
+  if (ignoreSpeech) { ignoreSpeech = false; return; }
+  if (pendingBarge) { pendingBarge = null; return; } // never confirmed -> probably our own voice
+  sendAudio(audio);
+});
+
+on("misfire", () => { pendingBarge = null; if (!player.playing && !app.generating) setUi(restState()); });
+on("level", (v) => micBtn.style.setProperty("--lvl", (v || 0).toFixed(3)));
+on("ptt-start", () => { if (player.playing || app.generating) interrupt(); micBtn.classList.add("ptt-hold"); setUi("hearing"); });
+on("ptt-end", ({ audio }) => {
+  micBtn.classList.remove("ptt-hold");
+  if (audio.length < 16000 * (prefs.vad_min_ms / 1000)) { setUi(restState()); caption("Hold a little longer while you speak"); return; }
+  sendAudio(audio);
+});
+
+function sendAudio(audio) {
+  lastActive = Date.now();
+  if (!ws || ws.readyState !== 1) { toast("Not connected to the server", { type: "error" }); setUi(restState()); return; }
+  pendingStart = performance.now();
+  pendingVoice = true;
+  ws.send(audio.slice().buffer); // Float32 PCM @ 16 kHz
+  setUi("transcribing");
+}
+
+async function toggleMic() {
+  player.ensure();
+  if (prefs.mic_mode === "ptt") return;
+  try {
+    if (app.listening) { mic.pauseHandsFree(); setUi("idle"); return; }
+    if (!(await pwa.ensureMicPermission())) { setUi("idle"); return; }  // first-run explainer / "blocked" help
+    caption("Loading voice detector…");
+    await mic.startHandsFree();
+    setUi("listening");
+  } catch (err) {
+    console.error(err);
+    app.listening = false;
+    setUi("idle");
+    if (!(await pwa.handleMicError(err))) toast(`Microphone error: ${err.message || err}`, { type: "error", timeout: 10000 });
+  }
+}
+
+async function pttError(err) {
+  if (!(await pwa.handleMicError(err))) toast(`Microphone error: ${err.message || err}`, { type: "error" });
+}
+
+function setMicMode(mode) {
+  savePrefs({ mic_mode: mode });
+  document.querySelectorAll(".mode-toggle button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.mode === mode)));
+  if (mode === "ptt") { mic.pauseHandsFree(); app.listening = false; } else mic.releasePtt();
+  micBtn.title = mode === "ptt" ? "Hold to talk (or hold Space)" : "Microphone";
+  setUi(restState());
+  if (mode === "ptt") caption("Hold the mic or <kbd>Space</kbd> to talk");
+}
+
+// ====================================================================== text input
+function sendText(text) {
+  text = (text || "").trim();
+  if (!text) return;
+  player.ensure();
+  if (player.playing || app.generating) interrupt();
+  if (!send({ type: "text", text })) { toast("Not connected to the server", { type: "error" }); return; }
+  pendingStart = performance.now();
+  pendingVoice = false;
+  textPending = true;
+  input.value = "";
+  autogrow();
+  updateSend();
+}
+
+function autogrow() {
+  input.style.height = "auto";
+  input.style.height = Math.min(input.scrollHeight, 200) + "px";
+}
+
+// ====================================================================== conversations
+let hasMore = false, loadingOlder = false;
+const SCROLL_KEY = "saathi.scroll";
+
+function saveScroll() {
+  if (!app.conversationId) return;
+  try {
+    const m = JSON.parse(sessionStorage.getItem(SCROLL_KEY) || "{}");
+    m[app.conversationId] = chat.nearBottom() ? "bottom" : $("messages").scrollTop;
+    sessionStorage.setItem(SCROLL_KEY, JSON.stringify(m));
+  } catch { /* ignore */ }
+}
+
+function restoreScroll(id) {
+  let pos = "bottom";
+  try { pos = JSON.parse(sessionStorage.getItem(SCROLL_KEY) || "{}")[id] ?? "bottom"; } catch { /* ignore */ }
+  if (pos === "bottom") chat.scrollToBottom(false); else $("messages").scrollTop = pos;
+}
+
+function setHash(id) {
+  const url = id ? `#c=${id}` : location.pathname;
+  history.replaceState(null, "", url);
+  try { localStorage.setItem("saathi.lastConversation", id || ""); } catch { /* ignore */ }
+}
+
+async function openConversation(id) {
+  if (!id) return newChat();
+  if (id === app.conversationId && $("msgList").children.length) { closeMobileSidebar(); return; }
+  saveScroll();
+  if (player.playing || app.generating) interrupt();
+  app.conversationId = id;
+  setHash(id);
+  send({ type: "bind", conversation_id: id });
+  chat.clear();
+  $("empty").hidden = true;
+  $("msgInner").hidden = false;
+  $("msgList").innerHTML = '<div class="skeleton" style="height:48px;width:60%;margin-left:auto"></div><div class="skeleton" style="height:80px;width:85%"></div>';
+  sidebar.render();
+  closeMobileSidebar();
+  try {
+    const r = await api.messages(id);
+    if (app.conversationId !== id) return;
+    $("msgList").innerHTML = "";
+    chat.renderHistory(r.messages);
+    hasMore = r.has_more;
+    restoreScroll(id);
+    document.title = `${sidebar.title(id) || "Chat"} · Saathi`;
+  } catch (e) {
+    $("msgList").innerHTML = "";
+    chat.updateEmpty();
+    toast("Could not load this chat: " + e.message, { type: "error" });
+    if (/not found/i.test(e.message)) newChat();
+  }
+}
+
+function newChat() {
+  saveScroll();
+  if (player.playing || app.generating) interrupt();
+  app.conversationId = null;
+  setHash(null);
+  send({ type: "bind", conversation_id: null });
+  chat.clear();
+  hasMore = false;
+  sidebar.render();
+  document.title = "Saathi";
+  closeMobileSidebar();
+  input.focus();
+}
+
+async function loadOlder() {
+  if (!hasMore || loadingOlder || !app.conversationId) return;
+  const before = chat.oldestId();
+  if (!before) return;
+  loadingOlder = true;
+  $("loadingOlder").hidden = false;
+  try {
+    const id = app.conversationId;
+    const r = await api.messages(id, before);
+    if (id === app.conversationId) { chat.renderHistory(r.messages, { prepend: true }); hasMore = r.has_more; }
+  } catch { /* retry on next scroll */ }
+  loadingOlder = false;
+  $("loadingOlder").hidden = true;
+}
+
+// ====================================================================== sidebar / theme / layout
+function toggleSidebar() {
+  if (window.matchMedia("(max-width: 767px)").matches) {
+    const open = !$("app").classList.contains("sb-mobile-open");
+    $("app").classList.toggle("sb-mobile-open", open);
+    $("scrim").hidden = !open;
+    if (open) $("convSearch").focus();
+  } else {
+    const c = !$("app").classList.contains("sb-collapsed");
+    $("app").classList.toggle("sb-collapsed", c);
+    savePrefs({ sidebar_collapsed: c });
+  }
+}
+function closeMobileSidebar() {
+  $("app").classList.remove("sb-mobile-open");
+  if (!(drawer.isOpen() && window.matchMedia("(max-width: 767px)").matches)) $("scrim").hidden = true;
+}
+
+function effectiveDark() {
+  return prefs.theme === "dark" || (prefs.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+}
+function applyTheme() {
+  const root = document.documentElement;
+  if (prefs.theme === "system") delete root.dataset.theme; else root.dataset.theme = prefs.theme;
+  setIcon($("themeBtn"), effectiveDark() ? "sun" : "moon");
+  $("themeBtn").setAttribute("aria-label", effectiveDark() ? "Switch to light theme" : "Switch to dark theme");
+}
+
+function setMute(m) {
+  savePrefs({ mute: m });
+  $("muteBtn").setAttribute("aria-pressed", String(m));
+  setIcon($("muteBtn"), m ? "mute" : "speaker");
+  $("muteBtn").setAttribute("aria-label", m ? "Unmute voice replies" : "Mute voice replies");
+  if (m) player.stop();
+  drawer.syncSettingsForm();
+  sendSettings();
+}
+
+// ====================================================================== health banner
+const banners = {};
+function showBanner(key, text, kind = "", action = null) {
+  banners[key] = { text, kind, action };
+  renderBanner();
+}
+function hideBanner(key) { delete banners[key]; renderBanner(); }
+function renderBanner() {
+  const b = $("banner");
+  const entry = banners.reconnect || banners.error || banners.load;
+  if (!entry) { b.hidden = true; return; }
+  b.hidden = false;
+  b.className = `banner ${entry.kind}`;
+  b.innerHTML = "";
+  b.append(h("span", { html: entry.text }));
+  if (entry.progress !== undefined) b.append(h("span", { class: "bar" }, h("i", { style: `width:${entry.progress}%` })));
+  if (entry.action) b.append(h("button", { type: "button", class: "btn small", text: entry.action.label, onclick: entry.action.run }));
+}
+
+function showLoad(load) {
+  if (!load) return;
+  const parts = ["stt", "tts", "rag"];
+  const mark = (s) => (s === "ready" ? "✓" : s === "error" ? "✗" : "…");
+  const ready = parts.filter((p) => load[p] === "ready" || load[p] === "error").length;
+  const detail = (load.detail && load.detail.stt) || {};
+  const sttDetail = Object.entries(detail).map(([k, v]) => `${k} ${mark(v)}`).join(", ");
+  if (ready < parts.length) {
+    banners.load = { text: `Loading models — STT ${mark(load.stt)}${sttDetail ? ` (${sttDetail})` : ""} · TTS ${mark(load.tts)} · Documents ${mark(load.rag)}`,
+      kind: "", progress: Math.round((ready / parts.length) * 100) };
+  } else delete banners.load;
+  if (load.errors && load.errors.length) {
+    $("healthInfo").textContent = "Errors: " + load.errors.join(" | ");
+    if (!banners.errorShown) { toast("Some models failed to load: " + load.errors.join(" | "), { type: "error", timeout: 12000 }); banners.errorShown = true; }
+  }
+  renderBanner();
+  return ready === parts.length;
+}
+
+async function pollHealth() {
+  try {
+    const hh = await api.health();
+    const done = showLoad(hh.load);
+    if (hh.version) $("appVersion").textContent = `v${hh.version} · free & open source`;
+    $("healthInfo").textContent = `STT ${hh.stt.engine} · TTS ${hh.tts.engine}${hh.tts.sample_rate ? ` (${hh.tts.sample_rate} Hz)` : ""} · fallback LLM ${hh.fallback}` +
+      (hh.load.errors.length ? " · Errors: " + hh.load.errors.join(" | ") : "");
+    if (!done) setTimeout(pollHealth, 1500);
+    else {
+      loadConfig();
+      drawer.refreshDocs();
+    }
+  } catch { setTimeout(pollHealth, 3000); }
+}
+
+async function loadConfig() {
+  try {
+    app.config = await api.config();
+    drawer.fillSettings(app.config);
+    if (!prefs.voice_en) savePrefs({ voice_en: app.config.voice_en });
+    if (!prefs.voice_hi) savePrefs({ voice_hi: app.config.voice_hi });
+    $("sbUser").textContent = app.config.user || "";
+    $("logoutForm").hidden = !app.config.auth;
+    greet();
+  } catch { /* try later */ }
+}
+
+function greet() {
+  const hr = new Date().getHours();
+  const name = app.config && app.config.user ? `, ${app.config.user}` : "";
+  $("greeting").textContent = (hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening") + name;
+}
+
+// ====================================================================== wiring
+function wire() {
+  // suggestions
+  const sug = $("suggest");
+  for (const [text, sub] of SUGGESTIONS) sug.append(h("button", { type: "button", onclick: () => sendText(text) }, text, h("span", { text: sub })));
+
+  // composer
+  input.addEventListener("input", () => { autogrow(); updateSend(); });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendText(input.value); }
+  });
+  $("composer").addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (app.generating || player.playing) interrupt(); else sendText(input.value);
+  });
+  $("attachBtn").addEventListener("click", () => $("attachInput").click());
+  $("attachInput").addEventListener("change", (e) => { drawer.upload(e.target.files); e.target.value = ""; });
+
+  // mic
+  micBtn.addEventListener("click", () => { if (prefs.mic_mode !== "ptt") toggleMic(); });
+  micBtn.addEventListener("pointerdown", (e) => {
+    if (prefs.mic_mode !== "ptt") return;
+    e.preventDefault();
+    micBtn.setPointerCapture(e.pointerId);
+    player.ensure();
+    mic.pttDown().catch(pttError);
+  });
+  const up = () => { if (prefs.mic_mode === "ptt") mic.pttUp(); };
+  micBtn.addEventListener("pointerup", up);
+  micBtn.addEventListener("pointercancel", up);
+  document.querySelectorAll(".mode-toggle button").forEach((b) => b.addEventListener("click", () => setMicMode(b.dataset.mode)));
+  $("muteBtn").addEventListener("click", () => setMute(!prefs.mute));
+
+  // header
+  $("langMode").value = prefs.lang_mode;
+  $("langMode").addEventListener("change", (e) => { savePrefs({ lang_mode: e.target.value }); drawer.syncSettingsForm(); sendSettings(); });
+  $("themeBtn").addEventListener("click", () => { savePrefs({ theme: effectiveDark() ? "light" : "dark" }); applyTheme(); drawer.syncSettingsForm(); });
+  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+  $("drawerBtn").addEventListener("click", () => (drawer.isOpen() ? drawer.close() : drawer.open()));
+  $("voiceModeBtn").addEventListener("click", () => voice.openVoice());
+  $("sbCollapse").addEventListener("click", toggleSidebar);
+  $("sbOpen").addEventListener("click", toggleSidebar);
+  $("scrim").addEventListener("click", () => { closeMobileSidebar(); if (drawer.isOpen()) drawer.close(); $("scrim").hidden = true; });
+  $("newChat").addEventListener("click", newChat);
+
+  // voice overlay
+  voice.init({
+    onMic: () => {
+      if (prefs.mic_mode === "ptt") setMicMode("handsfree"); // the overlay is hands-free
+      toggleMic();
+    },
+    onStop: interrupt,
+  });
+
+  // keyboard
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      if (player.playing || app.generating) { interrupt(); return; }
+      if (voice.isOpen()) { voice.closeVoice(); return; }
+      if (drawer.isOpen()) { drawer.close(); $("drawerBtn").focus(); return; }
+      closeMobileSidebar();
+    }
+    const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+    if (e.code === "Space" && prefs.mic_mode === "ptt" && !typing && !e.repeat && e.target.tagName !== "BUTTON") {
+      e.preventDefault();
+      player.ensure();
+      mic.pttDown().catch(pttError);
+    }
+  });
+  document.addEventListener("keyup", (e) => {
+    if (e.code === "Space" && prefs.mic_mode === "ptt") mic.pttUp();
+  });
+
+  // bus events from modules
+  on("open-conversation", openConversation);
+  on("conversation-deleted", (id) => { if (id === app.conversationId) newChat(); });
+  on("conversation-renamed", ({ id, title }) => { if (id === app.conversationId) document.title = `${title} · Saathi`; });
+  on("toast", ({ msg, type, timeout }) => toast(msg, { type, timeout }));
+  on("replay", (el) => {
+    player.ensure();
+    player.stop();
+    const chunks = msgAudio[el.dataset.id];
+    if (chunks && chunks.length) for (const c of chunks) player.play(c.pcm, c.sr);
+    else send({ type: "replay", text: el._raw || el.innerText });
+  });
+  on("regenerate", (el) => {
+    if (app.generating) return;
+    if (el !== chat.lastAssistant()) { toast("Only the latest reply can be regenerated", { type: "info" }); return; }
+    player.stop();
+    el.remove();
+    chat.updateEmpty();
+    pendingStart = performance.now();
+    pendingVoice = false;
+    send({ type: "regenerate" });
+    textPending = true;
+    updateSend();
+  });
+  on("preview", ({ lang, voice: v }) => { player.ensure(); player.stop(); send({ type: "preview", lang, voice: v }); });
+  const pushSettings = debounce(sendSettings, 150);
+  on("settings-changed", (key) => {
+    if (["vad_pos", "vad_silence_ms", "vad_min_ms"].includes(key)) mic.updateVad();
+    if (key === "theme") applyTheme();
+    if (key === "mute") setMute(prefs.mute);
+    if (key === "lang_mode") $("langMode").value = prefs.lang_mode;
+    pushSettings();
+  });
+  on("data-cleared", () => { newChat(); sidebar.refresh(); drawer.refreshPersonal(); drawer.refreshDocs(); });
+
+  window.addEventListener("beforeunload", saveScroll);
+}
+
+// ====================================================================== boot
+function boot() {
+  applyTheme();
+  if (prefs.sidebar_collapsed && !window.matchMedia("(max-width: 767px)").matches) $("app").classList.add("sb-collapsed");
+  wire();
+  drawer.init();
+  sidebar.init();
+  chat.initScroll(loadOlder);
+  setMute(prefs.mute);
+  setMicMode(prefs.mic_mode);
+  const fromHash = (location.hash.match(/c=([\w-]+)/) || [])[1];
+  let last = "";
+  try { last = localStorage.getItem("saathi.lastConversation") || ""; } catch { /* ignore */ }
+  const startId = fromHash || last || null;
+  chat.clear();
+  greet();
+  if (startId) openConversation(startId); else setUi("idle");
+  connect();
+  pwa.registerServiceWorker();
+  pwa.initInstall();
+  if (new URLSearchParams(location.search).get("voice") === "1") voice.openVoice();  // app shortcut "Voice mode"
+  pollHealth();
+  drawer.loadModels("");
+  drawer.refreshPersonal();
+}
+
+boot();

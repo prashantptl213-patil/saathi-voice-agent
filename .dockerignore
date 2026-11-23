@@ -1,0 +1,30 @@
+# keep the build context small and secret-free
+.git
+.github
+.venv
+venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.ruff_cache
+.vscode
+.env
+.env.*
+data/
+!data/docs/about-me.md
+tests/
+*.apk
+*.aab
+*.keystore
+*.jks
+node_modules
+mobile/
+README.md
+CHANGELOG.md
+CONTRIBUTING.md
+
+# fetched at build time by the Dockerfile (scripts/fetch_vendor.py)
+static/vendor/
+
+# documentation is not needed in the image
+docs/
