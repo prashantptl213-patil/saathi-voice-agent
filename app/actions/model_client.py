@@ -3,6 +3,9 @@
 One interface, swappable backends (ACTIONS_BACKEND):
   onnx          onnx-community/functiongemma-270m-it-ONNX via onnxruntime. Default: no login, no PyTorch.
   transformers  google/functiongemma-270m-it (or your fine-tuned folder) via PyTorch. Gated: needs HF_TOKEN.
+  vllm          a running vLLM server (ACTIONS_ENDPOINT, e.g. http://127.0.0.1:8001), OpenAI-style /v1/completions.
+  ollama        a running Ollama (ACTIONS_ENDPOINT, e.g. http://127.0.0.1:11434) with a FunctionGemma GGUF model
+                (ACTIONS_ENDPOINT_MODEL). Google publishes no official Ollama tag; community GGUFs exist.
 
 Local backends decode greedily, cache the fixed prompt prefix (instructions + action declarations) once, and
 stop early when the answer doesn't start with a function call.
@@ -151,7 +154,64 @@ class TransformersClient(_LocalBackend):
         return toks
 
 
-BACKENDS: dict[str, type] = {"onnx": OnnxClient, "transformers": TransformersClient}
+class _HttpClient:
+    """Prompt rendering stays here (the official chat template from the ungated ONNX repo's tokenizer);
+    the server only completes text. Server-side prefix caching is the server's own business."""
+
+    name = "http"
+
+    def __init__(self, transport=None) -> None:
+        self.transport = transport   # tests inject an httpx.MockTransport
+
+    def load(self) -> None:
+        import httpx
+        from huggingface_hub import snapshot_download
+        from transformers import AutoTokenizer
+
+        if not settings.actions_endpoint:
+            raise ValueError(f"ACTIONS_BACKEND={self.name} needs ACTIONS_ENDPOINT")
+        path = snapshot_download(settings.actions_onnx_model, allow_patterns=[
+            "tokenizer*", "special_tokens_map.json", "chat_template.jinja", "config.json"])
+        self.tokenizer = AutoTokenizer.from_pretrained(path)
+        self.http = httpx.Client(base_url=settings.actions_endpoint, timeout=15, transport=self.transport)
+        self.model = settings.actions_endpoint_model or settings.actions_model
+
+    def prime(self, prefix_text: str) -> None:
+        pass
+
+    @staticmethod
+    def _normalize(text: str) -> str:
+        # some servers drop special tokens from the text; a bare "call:..." is still a call
+        t = (text or "").strip()
+        if t.startswith("call:"):
+            t = "<start_function_call>" + t
+        return t
+
+
+class VllmClient(_HttpClient):
+    name = "vllm"
+
+    def complete(self, prompt_text: str, max_new_tokens: int) -> str:
+        r = self.http.post("/v1/completions", json={
+            "model": self.model, "prompt": prompt_text, "max_tokens": max_new_tokens, "temperature": 0,
+            "stop": list(STOP_TOKENS), "skip_special_tokens": False, "add_special_tokens": False})
+        r.raise_for_status()
+        return self._normalize(r.json()["choices"][0]["text"])
+
+
+class OllamaClient(_HttpClient):
+    name = "ollama"
+
+    def complete(self, prompt_text: str, max_new_tokens: int) -> str:
+        r = self.http.post("/api/generate", json={
+            "model": self.model, "prompt": prompt_text, "raw": True, "stream": False,
+            "options": {"temperature": 0, "num_predict": max_new_tokens, "stop": list(STOP_TOKENS)}})
+        r.raise_for_status()
+        return self._normalize(r.json().get("response", ""))
+
+
+BACKENDS: dict[str, type] = {"onnx": OnnxClient, "transformers": TransformersClient, "vllm": VllmClient,
+                             "ollama": OllamaClient}
 
 
 def make_client(backend: str | None = None) -> ModelClient:
