@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { KIND, parseFrame, player } from "./audio.js";
 import * as chat from "./chat.js";
 import { $, h, debounce, escapeHtml, setIcon } from "./dom.js";
+import * as actions from "./actions/executor.js";
 import * as drawer from "./drawer.js";
 import * as mic from "./mic.js";
 import * as pwa from "./pwa.js";
@@ -185,7 +186,9 @@ function onMessage(m) {
       if (m.turn === app.activeTurn) pendingCaption[m.seq] = m.text;
       break;
     case "ui_action":
-      if (m.turn === app.activeTurn) uiAction(m.action || {});
+      // a voice action (app/actions): run it and, if the server waits for it, report how it went
+      if (m.id) actions.run(m.name, m.args).then((res) => send({ type: "action_result", id: m.id, ...res }));
+      else if (m.turn === app.activeTurn) actions.run(m.name, m.args);
       break;
     case "assistant_done": {
       if (!accept(m.turn)) return;
@@ -494,7 +497,7 @@ async function loadOlder() {
 }
 
 // ====================================================================== app actions (voice commands)
-// Tools in app/tools/actions.py ("dark mode on", "open settings", "YouTube kholo"...) arrive as ui_action messages.
+// The web executor (js/actions/executor.js) runs voice actions; these hooks connect it to Saathi's own UI.
 const PANEL_TAB = { notes: "personal", documents: "docs", settings: "settings", latency: "latency" };
 
 function afterReply(fn) {
@@ -504,42 +507,58 @@ function afterReply(fn) {
   setTimeout(tick, 300);
 }
 
-function openUrl(url, name) {
-  if (!/^https?:\/\//i.test(url || "")) return;
-  const w = window.open(url, "_blank");
-  if (w) { w.opener = null; return; }
-  // the browser blocked the pop-up (it wasn't a click): one tap opens it
-  toast(`Open ${name || url}?`, { timeout: 15000, action: { label: "Open", run: () => window.open(url, "_blank", "noopener") } });
+function showChats() {
+  const mobile = window.matchMedia("(max-width: 767px)").matches;
+  const shown = mobile ? $("app").classList.contains("sb-mobile-open") : !$("app").classList.contains("sb-collapsed");
+  if (!shown) toggleSidebar();
 }
 
-function uiAction(a) {
-  switch (a.type) {
-    case "theme":
-      if (!["dark", "light", "system"].includes(a.mode)) return;
-      savePrefs({ theme: a.mode }); applyTheme(); drawer.syncSettingsForm();
-      break;
-    case "panel":
-      if (a.panel === "close") drawer.close();
-      else if (a.panel === "chats") {
-        const mobile = window.matchMedia("(max-width: 767px)").matches;
-        const shown = mobile ? $("app").classList.contains("sb-mobile-open") : !$("app").classList.contains("sb-collapsed");
-        if (!shown) toggleSidebar();
-      } else if (PANEL_TAB[a.panel]) drawer.open(PANEL_TAB[a.panel]);
-      break;
-    case "mute":
-      setMute(!!a.muted);
-      break;
-    case "voice_mode":
-      if (a.open && !voice.isOpen()) voice.openVoice();
-      else if (!a.open && voice.isOpen()) voice.closeVoice();
-      break;
-    case "new_chat":
-      afterReply(newChat);
-      break;
-    case "open_url":
-      openUrl(a.url, a.name);
-      break;
-  }
+function setLanguage(mode) {
+  savePrefs({ lang_mode: mode });
+  $("langMode").value = mode;
+  drawer.syncSettingsForm();
+  sendSettings();
+}
+
+function configureActions() {
+  actions.configure({
+    afterReply,
+    fontSize: prefs.font_size,
+    saveFontSize: (size) => savePrefs({ font_size: size }),
+    scroller: () => $("messages"),
+    openPage(page) {
+      if (page === "close") { drawer.close(); return true; }
+      if (page === "chat") { drawer.close(); closeMobileSidebar(); input.focus(); return true; }
+      if (page === "chats") { showChats(); return true; }
+      if (page === "voice") { voice.openVoice(); return true; }
+      if (PANEL_TAB[page]) { drawer.open(PANEL_TAB[page]); return true; }
+      return false;
+    },
+    offerLink(url, name) {
+      toast(`Open ${name || url}?`, { timeout: 15000, action: { label: "Open", run: () => window.open(url, "_blank", "noopener") } });
+    },
+    pageText() {   // the latest messages (what "read this" / "summarize this" usually means here)
+      const msgs = [...document.querySelectorAll("#msgList .msg")].slice(-6);
+      return msgs.map((m) => m.querySelector(".body, .text")?.innerText || m.innerText).join("\n\n");
+    },
+    searchInput: () => $("convSearch"),
+    showResults: showChats,
+    results: () => [...document.querySelectorAll("#convList .conv-open")],
+    getTheme: () => prefs.theme,
+    setTheme(mode) {
+      if (!["dark", "light", "system"].includes(mode)) return;
+      savePrefs({ theme: mode }); applyTheme(); drawer.syncSettingsForm();
+    },
+    getLanguage: () => prefs.lang_mode,
+    setLanguage,
+    getMute: () => prefs.mute,
+    setMute,
+    newChat,
+    voiceMode(open) {
+      if (open && !voice.isOpen()) voice.openVoice();
+      else if (!open && voice.isOpen()) voice.closeVoice();
+    },
+  });
 }
 
 // ====================================================================== sidebar / theme / layout
@@ -765,6 +784,7 @@ function wire() {
 // ====================================================================== boot
 function boot() {
   applyTheme();
+  configureActions();
   if (prefs.sidebar_collapsed && !window.matchMedia("(max-width: 767px)").matches) $("app").classList.add("sb-collapsed");
   wire();
   drawer.init();

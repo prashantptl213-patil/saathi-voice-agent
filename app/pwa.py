@@ -45,7 +45,7 @@ def vendor_ready() -> bool:
 
 def _shell_files() -> list[Path]:
     files = [STATIC / "index.html", STATIC / "style.css", STATIC / "offline.html", STATIC / "manifest.webmanifest"]
-    files += sorted((STATIC / "js").glob("*.js"))
+    files += sorted((STATIC / "js").rglob("*.js"))  # includes js/actions/
     files += [STATIC / "icons" / n for n in ("icon-192.png", "icon-512.png", "favicon-32.png", "logo.svg")]
     return [f for f in files if f.exists()]
 

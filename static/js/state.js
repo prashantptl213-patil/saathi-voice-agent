@@ -15,6 +15,7 @@ export const DEFAULTS = {
   stt_engine: "",             // "" = server default
   model: "", thinking: "default",
   sidebar_collapsed: false,
+  font_size: "medium",         // small | medium | large (voice: "make the text bigger")
 };
 
 function load() {
