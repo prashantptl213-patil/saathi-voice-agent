@@ -25,6 +25,9 @@ From a terminal with the SDK installed: `.\gradlew.bat assembleDebug` (Windows) 
 The microphone only works over **https** (an Android/Chrome rule), so:
 
 - **Saathi on Cloud Run** (or any https host): enter its `https://…` address. Done.
+- **USB cable** (no network needed, good on office networks): turn on *USB debugging* on the phone, plug it in,
+  run `.\phone-usb.ps1` on the PC, then enter `http://localhost:8000`. The mic works because `localhost` counts
+  as secure.
 - **Saathi on your PC, same Wi-Fi:**
   1. `python scripts\setup\make_cert.py`, which makes a certificate and prints two lines for `.env` plus a fingerprint
   2. in `.env`: those two lines and `HOST=0.0.0.0`
