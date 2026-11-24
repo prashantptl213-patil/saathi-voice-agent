@@ -42,6 +42,9 @@ Prices are Tier 1 (Mumbai is Tier 1). The free tier resets every month, per bill
 **Expected total: about ₹0–20.** Things that would cost more:
 * Leaving many tabs open and active all day (more than ~5 hours a day).
 * Setting `--min-instances 1`. That keeps an instance warm 24×7 at about ₹1,800/month, **don't**.
+  The catch: with 0 instances nothing runs while the app is idle, so reminder notifications (Settings →
+  Notifications) only go out while an instance happens to be awake. For reliable notifications run Saathi on
+  your own always-on PC instead.
 * Forgetting to run the teardown after day 5.
 
 > **Free trial accounts** (the $300 credit): Google doesn't charge your card during the trial unless you click

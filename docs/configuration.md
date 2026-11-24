@@ -72,6 +72,15 @@ See [actions.md](actions.md). The older `ROUTER_*` names still work.
 | `ACTIONS_MAX_NEW_TOKENS` / `ACTIONS_MAX_WORDS` | `128` / `30` | Generation limit; longer requests skip the model |
 | `HF_TOKEN` | empty | Hugging Face token for the gated model |
 
+## Notifications (Web Push)
+
+| Variable | Default | What it does |
+|---|---|---|
+| `VAPID_SUBJECT` | `mailto:saathi@example.com` | Contact sent to the browsers' push services (a `mailto:` or `https:` URL you control). Set it if you deploy publicly |
+
+Needs the optional `pywebpush` package (in `requirements.txt`). The push keys are created on first use and stored in
+the local database, never in git.
+
 ## App and PC actions
 
 | Variable | Default | What it does |

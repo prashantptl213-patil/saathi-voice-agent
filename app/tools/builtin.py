@@ -290,16 +290,18 @@ def _parse_due(remind_at: str, minutes_from_now: float | None) -> datetime:
 
 
 @registry.register(
-    "Set a reminder, spoken aloud when due (app must be open). Give EITHER minutes_from_now OR "
-    "remind_at (local time). Must be in the future.",
+    "Set a reminder, spoken aloud when due (and a phone notification if enabled). Give EITHER minutes_from_now "
+    "OR remind_at (local time). Must be in the future. Use repeat for 'every day', 'every Monday', 'weekdays'.",
     {
         "text": {"type": "string", "description": "What to remind about."},
         "remind_at": {"type": "string", "description": "Local time 'YYYY-MM-DD HH:MM' (24h) or 'HH:MM'."},
         "minutes_from_now": {"type": "number", "description": "Relative delay in minutes."},
+        "repeat": {"type": "string", "enum": ["daily", "weekdays", "weekly", "monthly"],
+                   "description": "Optional: repeat the reminder. weekly = same weekday as the first time."},
     },
     required=["text"],
 )
-def add_reminder(text: str, remind_at: str = "", minutes_from_now: float | None = None) -> dict:
+def add_reminder(text: str, remind_at: str = "", minutes_from_now: float | None = None, repeat: str = "") -> dict:
     if not (text or "").strip():
         return {"error": "No reminder text. Ask the user what to remind them about."}
     try:
@@ -312,8 +314,11 @@ def add_reminder(text: str, remind_at: str = "", minutes_from_now: float | None 
                          "Ask the user for a future time."}
     if due - now > timedelta(days=366):
         return {"error": "That is more than a year away. Confirm the date with the user."}
-    rid = store.add_reminder(text.strip(), due, now_local())
-    return {"saved": True, "id": rid, "due": due.strftime("%A %d %B, %I:%M %p")}
+    repeat = (repeat or "").strip().lower()
+    if repeat not in ("", "daily", "weekdays", "weekly", "monthly"):
+        repeat = ""
+    rid = store.add_reminder(text.strip(), due, now_local(), repeat)
+    return {"saved": True, "id": rid, "due": due.strftime("%A %d %B, %I:%M %p"), "repeat": repeat}
 
 
 @registry.register("List upcoming reminders.")

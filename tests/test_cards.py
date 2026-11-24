@@ -25,7 +25,7 @@ def test_cricket_reminder_note_cards():
     assert web["headlines"][0]["site"] == "cricbuzz.com"
     assert make_card("get_cricket_scores", {}, {"results": []}) is None
     r = make_card("add_reminder", {"text": "call mom"}, {"saved": True, "id": 7, "due": "Tuesday 24 November, 06:30 PM"})
-    assert r == {"kind": "reminder", "id": 7, "text": "call mom", "due": "Tuesday 24 November, 06:30 PM"}
+    assert r == {"kind": "reminder", "id": 7, "text": "call mom", "due": "Tuesday 24 November, 06:30 PM", "repeat": ""}
     assert make_card("add_note", {"text": "milk"}, {"saved": True, "id": 3})["kind"] == "note"
     assert make_card("get_weather", {}, {"error": "no city"}) is None
     assert make_card("web_search", {}, {"results": []}) is None

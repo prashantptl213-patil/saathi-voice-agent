@@ -78,3 +78,39 @@ async function networkFirst(req) {
     return (await cache.match(req, { ignoreSearch: true })) || Response.error();
   }
 }
+
+// ---- reminder notifications when Saathi isn't open (Web Push, app/push.py) ----
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (_) { data = { body: event.data && event.data.text() }; }
+  const isReminder = data.kind === "reminder";
+  event.waitUntil(self.registration.showNotification(data.title || "Saathi", {
+    body: data.body || "",
+    icon: "/static/icons/icon-192.png",
+    badge: "/static/icons/monochrome-512.png",
+    tag: data.tag || "saathi",
+    renotify: true,
+    requireInteraction: isReminder,
+    vibrate: [200, 100, 200],
+    data,
+    actions: isReminder ? [{ action: "snooze", title: "Snooze 10 min" }, { action: "open", title: "Open Saathi" }] : [],
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  const data = event.notification.data || {};
+  event.notification.close();
+  if (event.action === "snooze" && data.id) {
+    event.waitUntil(fetch(`/api/reminders/${data.id}/snooze`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ minutes: 10 }),
+      credentials: "same-origin",
+    }).catch(() => {}));
+    return;
+  }
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const open = all.find((c) => new URL(c.url).origin === self.location.origin);
+    if (open) { await open.focus(); return; }
+    await self.clients.openWindow("/");
+  })());
+});

@@ -85,7 +85,8 @@ function reminder(c) {
       catch (err) { e.target.disabled = false; toast(err.message.includes("not found") ? "Already done or cancelled" : err.message, { type: "error" }); }
     } }));
   el.append(h("div", { class: "rc-icon", "aria-hidden": "true", text: "⏰" }),
-    h("div", { class: "rc-main" }, h("b", { text: c.text }), h("small", { text: c.due || "" })), actions);
+    h("div", { class: "rc-main" }, h("b", { text: c.text }),
+      h("small", { text: (c.due || "") + (c.repeat ? ` · repeats ${{ daily: "every day", weekdays: "on weekdays", weekly: "every week", monthly: "every month" }[c.repeat] || c.repeat}` : "") })), actions);
   return el;
 }
 
@@ -160,7 +161,15 @@ function brief(c) {
   return el;
 }
 
-const RENDER = { weather, cricket, reminder, note, list, timer, brief };
+function memory(c) {
+  return h("div", { class: "card reminder-card note-card" },
+    h("div", { class: "rc-icon", "aria-hidden": "true", text: "🧠" }),
+    h("div", { class: "rc-main" }, h("b", { text: c.text }), h("small", { text: "Saathi will remember this" })),
+    h("div", { class: "card-actions" },
+      h("button", { type: "button", class: "btn small", text: "Manage memory", onclick: () => emit("open-page", "settings") })));
+}
+
+const RENDER = { weather, cricket, reminder, note, list, timer, brief, memory };
 
 export function renderCard(card) {
   const fn = card && RENDER[card.kind];

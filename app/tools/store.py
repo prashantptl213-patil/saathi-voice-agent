@@ -1,11 +1,36 @@
 """SQLite storage for the personal-assistant tools (notes and reminders)."""
 from __future__ import annotations
 
+import calendar
 import sqlite3
 import threading
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
+
+REPEATS = ("", "daily", "weekdays", "weekly", "monthly")
+
+
+def next_due(due: datetime, repeat: str, now: datetime) -> datetime:
+    """The next time a repeating reminder rings after `now`."""
+    def step(d: datetime) -> datetime:
+        if repeat == "daily":
+            return d + timedelta(days=1)
+        if repeat == "weekly":
+            return d + timedelta(days=7)
+        if repeat == "weekdays":
+            d += timedelta(days=1)
+            while d.weekday() >= 5:
+                d += timedelta(days=1)
+            return d
+        if repeat == "monthly":
+            y, m = (d.year + 1, 1) if d.month == 12 else (d.year, d.month + 1)
+            return d.replace(year=y, month=m, day=min(d.day, calendar.monthrange(y, m)[1]))
+        raise ValueError(repeat)
+    d = step(due)
+    while d <= now:
+        d = step(d)
+    return d
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS notes (
@@ -20,6 +45,19 @@ CREATE TABLE IF NOT EXISTS reminders (
     created_at TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending'   -- pending | done | cancelled
 );
+CREATE TABLE IF NOT EXISTS memories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    text TEXT NOT NULL,              -- a lasting fact about the user: "I'm vegetarian"
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS push_subs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS lists (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL UNIQUE COLLATE NOCASE,   -- "shopping", "to-do", "packing"
@@ -41,6 +79,9 @@ class Store:
         self._lock = threading.Lock()
         with self._conn() as c:
             c.executescript(_SCHEMA)
+            cols = {r[1] for r in c.execute("PRAGMA table_info(reminders)").fetchall()}
+            if "repeat" not in cols:   # databases from before repeating reminders
+                c.execute("ALTER TABLE reminders ADD COLUMN repeat TEXT NOT NULL DEFAULT ''")
 
     @contextmanager
     def _conn(self):
@@ -84,11 +125,13 @@ class Store:
             return c.execute("DELETE FROM notes WHERE id = ?", (note_id,)).rowcount > 0
 
     # reminders -----------------------------------------------------------
-    def add_reminder(self, text: str, due: datetime, now: datetime) -> int:
+    def add_reminder(self, text: str, due: datetime, now: datetime, repeat: str = "") -> int:
+        if repeat not in REPEATS:
+            raise ValueError(f"repeat must be one of {REPEATS}")
         with self._lock, self._conn() as c:
             cur = c.execute(
-                "INSERT INTO reminders(text, due_at, created_at) VALUES (?, ?, ?)",
-                (text, due.isoformat(), now.isoformat()),
+                "INSERT INTO reminders(text, due_at, created_at, repeat) VALUES (?, ?, ?, ?)",
+                (text, due.isoformat(), now.isoformat(), repeat),
             )
             return int(cur.lastrowid)
 
@@ -105,9 +148,15 @@ class Store:
             r = c.execute("SELECT * FROM reminders WHERE id = ?", (rid,)).fetchone()
             return dict(r) if r else None
 
-    def update_reminder(self, rid: int, text: str | None = None, due: datetime | None = None) -> dict | None:
-        """Change a pending reminder's text and/or time."""
+    def update_reminder(self, rid: int, text: str | None = None, due: datetime | None = None,
+                        repeat: str | None = None) -> dict | None:
+        """Change a pending reminder's text, time and/or repeat."""
         sets, args = [], []
+        if repeat is not None:
+            if repeat not in REPEATS:
+                raise ValueError(f"repeat must be one of {REPEATS}")
+            sets.append("repeat = ?")
+            args.append(repeat)
         if text is not None:
             sets.append("text = ?")
             args.append(text)
@@ -196,9 +245,11 @@ class Store:
             c.execute("DELETE FROM reminders")
             c.execute("DELETE FROM list_items")
             c.execute("DELETE FROM lists")
+            c.execute("DELETE FROM memories")
 
     def pop_due_reminders(self, now: datetime) -> list[dict]:
-        """Return pending reminders whose time has come and mark them done."""
+        """Return pending reminders whose time has come: one-off ones are marked done, repeating ones move to
+        their next time."""
         out = []
         with self._lock, self._conn() as c:
             for r in c.execute("SELECT * FROM reminders WHERE status='pending'").fetchall():
@@ -208,5 +259,55 @@ class Store:
                     continue
                 if due <= now:
                     out.append(dict(r))
-                    c.execute("UPDATE reminders SET status='done' WHERE id=?", (r["id"],))
+                    if r["repeat"]:
+                        c.execute("UPDATE reminders SET due_at=? WHERE id=?",
+                                  (next_due(due, r["repeat"], now).isoformat(), r["id"]))
+                    else:
+                        c.execute("UPDATE reminders SET status='done' WHERE id=?", (r["id"],))
         return out
+
+    # memory: lasting facts about the user ------------------------------------
+    def memories(self) -> list[dict]:
+        with self._conn() as c:
+            return [dict(r) for r in c.execute("SELECT * FROM memories ORDER BY id").fetchall()]
+
+    def add_memory(self, text: str, now: datetime) -> dict:
+        with self._lock, self._conn() as c:
+            r = c.execute("SELECT * FROM memories WHERE lower(text)=lower(?)", (text,)).fetchone()
+            if r:
+                return dict(r)
+            cur = c.execute("INSERT INTO memories(text, created_at) VALUES (?, ?)", (text, now.isoformat()))
+            return {"id": int(cur.lastrowid), "text": text, "created_at": now.isoformat()}
+
+    def update_memory(self, mid: int, text: str) -> bool:
+        with self._lock, self._conn() as c:
+            return c.execute("UPDATE memories SET text=? WHERE id=?", (text, mid)).rowcount > 0
+
+    def delete_memory(self, mid: int) -> bool:
+        with self._lock, self._conn() as c:
+            return c.execute("DELETE FROM memories WHERE id=?", (mid,)).rowcount > 0
+
+    # web push subscriptions + small settings ----------------------------------
+    def add_push_sub(self, endpoint: str, p256dh: str, auth: str, now: datetime) -> None:
+        with self._lock, self._conn() as c:
+            c.execute("INSERT INTO push_subs(endpoint, p256dh, auth, created_at) VALUES (?, ?, ?, ?) "
+                      "ON CONFLICT(endpoint) DO UPDATE SET p256dh=excluded.p256dh, auth=excluded.auth",
+                      (endpoint, p256dh, auth, now.isoformat()))
+
+    def push_subs(self) -> list[dict]:
+        with self._conn() as c:
+            return [dict(r) for r in c.execute("SELECT * FROM push_subs").fetchall()]
+
+    def delete_push_sub(self, endpoint: str) -> bool:
+        with self._lock, self._conn() as c:
+            return c.execute("DELETE FROM push_subs WHERE endpoint=?", (endpoint,)).rowcount > 0
+
+    def kv_get(self, key: str) -> str | None:
+        with self._conn() as c:
+            r = c.execute("SELECT value FROM kv WHERE key=?", (key,)).fetchone()
+            return r[0] if r else None
+
+    def kv_set(self, key: str, value: str) -> None:
+        with self._lock, self._conn() as c:
+            c.execute("INSERT INTO kv(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                      (key, value))

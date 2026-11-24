@@ -139,11 +139,16 @@
             <div class="form-row">
               <label class="sr-only" for="reminderDue">When</label>
               <input id="reminderDue" type="datetime-local" required />
+              <label class="sr-only" for="reminderRepeat">Repeat</label>
+              <select id="reminderRepeat" title="Repeat">
+                <option value="">Once</option><option value="daily">Daily</option><option value="weekdays">Weekdays</option>
+                <option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+              </select>
               <button class="btn primary small" type="submit"><svg class="i"><use href="#i-plus"/></svg>Add</button>
             </div>
           </form>
           <ul class="list" id="reminderList"></ul>
-          <p class="hint" id="reminderHint">Reminders ring while Saathi is open in a tab or the app. If it's closed, they ring the next time you open it.</p>
+          <p class="hint" id="reminderHint">Reminders ring in Saathi while it's open. To get them when it's closed, turn on notifications in Settings.</p>
         </section>
         <section class="card-sec" aria-labelledby="noteHead">
           <div class="sec-head"><h3 id="noteHead">Notes <span class="count" id="noteCount"></span></h3></div>
@@ -170,6 +175,32 @@
       </div>
 
       <div class="panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
+        <section class="card-sec"><h3>Personality &amp; memory</h3>
+          <label class="field"><span>Personality</span>
+            <select id="persona">
+              <option value="friendly">Friendly (default)</option>
+              <option value="professional">Professional</option>
+              <option value="funny">Funny</option>
+              <option value="didi">Didi — a caring elder sister</option>
+              <option value="teacher">Patient teacher</option>
+            </select></label>
+          <label class="check"><input type="checkbox" id="memoryOn" /> Use what Saathi remembers about me</label>
+          <form class="inline-form" id="memoryForm" autocomplete="off">
+            <label class="sr-only" for="memoryText">Something to remember</label>
+            <input id="memoryText" type="text" maxlength="300" placeholder="e.g. I'm vegetarian" />
+            <button class="btn small" type="submit">Remember</button>
+          </form>
+          <ul class="list" id="memoryList"></ul>
+          <p class="hint">Or say “remember that my sister's birthday is 12 March” / “forget that…”. Memories stay on your Saathi server.</p>
+        </section>
+        <section class="card-sec"><h3>Notifications</h3>
+          <p class="hint" id="pushStatus">Get reminders as phone or desktop notifications when Saathi isn't open.</p>
+          <div class="form-row push-row">
+            <button class="btn primary small" id="pushToggle" type="button">Turn on notifications</button>
+            <button class="btn small" id="pushTest" type="button" hidden>Send a test</button>
+          </div>
+          <p class="hint">Your Saathi server sends them, so it must be running (on your PC: while <code>run.ps1</code> runs).</p>
+        </section>
         <section class="card-sec"><h3>Voice</h3>
         <label class="field"><span>English voice</span>
           <div class="row"><select id="voiceEn"></select><button class="btn small" type="button" data-preview="en">▶ Preview</button></div></label>

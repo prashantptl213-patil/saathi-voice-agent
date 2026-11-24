@@ -24,7 +24,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, commands, persist, pwa, security
+from . import __version__, commands, memory, persist, push, pwa, security  # noqa: F401  (memory registers tools)
 from .actions.engine import engine as actions_engine
 from .actions.layer import ActionSession, Outcome
 from .brief import build_brief, render_brief
@@ -32,7 +32,7 @@ from .cards import followups as make_followups
 from .cards import make_card
 from .config import ROOT, settings
 from .conversations import ConversationStore, title_from_text
-from .llm import THINKING_LEVELS, Conversation, QuotaExceeded, agent, list_models
+from .llm import PERSONAS, PROMPT_OPTS, THINKING_LEVELS, Conversation, QuotaExceeded, agent, list_models
 from .protocol import (
     KIND_FILLER,
     KIND_PREVIEW,
@@ -99,21 +99,31 @@ def _health_detail() -> dict:
 async def _reminder_loop() -> None:
     while True:
         await asyncio.sleep(10)
-        if not sessions:
-            continue  # keep reminders pending until someone is listening
-        try:
-            due = await asyncio.to_thread(store.pop_due_reminders, now_local())
-        except Exception:  # noqa: BLE001
-            log.exception("reminder check failed")
-            continue
+        await check_reminders()
+
+
+async def check_reminders() -> None:
+    """Ring due reminders: spoken in open tabs, or as a phone/desktop notification when nothing is open."""
+    if not sessions and not push.has_subscribers():
+        return  # keep reminders pending until someone can hear them
+    try:
+        due = await asyncio.to_thread(store.pop_due_reminders, now_local())
+    except Exception:  # noqa: BLE001
+        log.exception("reminder check failed")
+        return
+    if due and not sessions:
         for r in due:
-            text = r["text"]
-            phrase = f"रिमाइंडर: {text}" if is_hindi(text) else f"Reminder: {text}"
-            out = await asyncio.to_thread(tts.synth, phrase) if tts.ready else None
-            for s in list(sessions):
-                await s.send({"type": "reminder", "text": phrase, "id": r["id"]})
-                if out:
-                    await s.send_bytes(pack_audio_frame(0, 0, out[1], to_pcm16(out[0]), KIND_REMINDER))
+            res = await asyncio.to_thread(push.send, push.reminder_payload(r))
+            log.info("reminder %s pushed: %s", r["id"], res)
+        return
+    for r in due:
+        text = r["text"]
+        phrase = f"रिमाइंडर: {text}" if is_hindi(text) else f"Reminder: {text}"
+        out = await asyncio.to_thread(tts.synth, phrase) if tts.ready else None
+        for s in list(sessions):
+            await s.send({"type": "reminder", "text": phrase, "id": r["id"]})
+            if out:
+                await s.send_bytes(pack_audio_frame(0, 0, out[1], to_pcm16(out[0]), KIND_REMINDER))
 
 
 @asynccontextmanager
@@ -171,6 +181,8 @@ class Session:
         self.model: str | None = None
         self.thinking: str | None = None
         self.mute = False
+        self.persona = "friendly"      # Settings -> Personality (app/llm.py PERSONAS)
+        self.memory_on = True          # Settings -> Memory: use remembered facts in replies
         self.last_lang = "en"
         self._pending_metrics: dict[int, TurnTimer] = {}
         self.actions = ActionSession(self.send)   # voice actions: confirmations, questions, browser round trips
@@ -364,6 +376,7 @@ class Session:
         reply: list[str] = []
         tools: dict[int, dict] = {}
         model_used = self.model or agent.model
+        PROMPT_OPTS.set({"persona": self.persona, "memory": self.memory_on})
         gen = agent.respond(self.conv, llm_text, lang=lang, model=self.model, thinking=self.thinking)
 
         def save_reply(interrupted: bool = False, error: str | None = None) -> dict | None:
@@ -542,6 +555,10 @@ class Session:
             self.lang_mode = data["lang_mode"]
         if "mute" in data:
             self.mute = bool(data["mute"])
+        if data.get("persona") in PERSONAS:
+            self.persona = data["persona"]
+        if "memory" in data:
+            self.memory_on = bool(data["memory"])
         eng = data.get("stt_engine")
         if eng in STT_ENGINES:
             self.stt_engine = None if eng == stt.engine else eng
@@ -881,6 +898,68 @@ async def morning_brief(lang: str = "en"):
     return {"brief": b, "text": render_brief(b, "hi" if lang == "hi" else "en")[0]}
 
 
+# -- memory -----------------------------------------------------------------------
+def _memory_text(body: dict) -> str:
+    text = str(body.get("text") or "").strip()[:300]
+    if not text:
+        raise HTTPException(400, "Memory text is empty")
+    return text
+
+
+@app.get("/api/memories")
+async def get_memories():
+    return {"memories": store.memories()}
+
+
+@app.post("/api/memories")
+async def add_memory(body: dict = Body(...)):
+    return store.add_memory(_memory_text(body), now_local())
+
+
+@app.patch("/api/memories/{mid}")
+async def edit_memory(mid: int, body: dict = Body(...)):
+    if not store.update_memory(mid, _memory_text(body)):
+        raise HTTPException(404, "not found")
+    return {"id": mid, "text": _memory_text(body)}
+
+
+@app.delete("/api/memories/{mid}")
+async def delete_memory(mid: int):
+    if not store.delete_memory(mid):
+        raise HTTPException(404, "not found")
+    return {"deleted": mid}
+
+
+# -- push notifications ---------------------------------------------------------------
+@app.get("/api/push/key")
+async def push_key():
+    if not push.available():
+        return {"available": False, "reason": "Install the optional pywebpush package to enable notifications."}
+    return {"available": True, "key": await asyncio.to_thread(push.public_key)}
+
+
+@app.post("/api/push/subscribe")
+async def push_subscribe(body: dict = Body(...)):
+    try:
+        push.subscribe(body)
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+    return {"subscribed": True}
+
+
+@app.post("/api/push/unsubscribe")
+async def push_unsubscribe(body: dict = Body(...)):
+    return {"removed": store.delete_push_sub(str(body.get("endpoint") or ""))}
+
+
+@app.post("/api/push/test")
+async def push_test():
+    if not push.has_subscribers():
+        raise HTTPException(400, "No device has notifications turned on yet")
+    return await asyncio.to_thread(push.send, {"kind": "test", "title": "Saathi", "tag": "test",
+                                               "body": "Notifications work. Reminders will show up like this."}, 120)
+
+
 @app.get("/api/cricket")
 async def cricket_card(q: str = ""):
     """Fresh data for a cricket card's refresh (the tool's own 30 s cache keeps this cheap)."""
@@ -989,13 +1068,33 @@ def _reminder_due(value) -> datetime:
     return due
 
 
+def _repeat(body: dict) -> str:
+    rep = str(body.get("repeat") or "")
+    if rep not in ("", "daily", "weekdays", "weekly", "monthly"):
+        raise HTTPException(400, "repeat must be daily, weekdays, weekly or monthly")
+    return rep
+
+
 @app.post("/api/reminders")
 async def add_reminder(body: dict = Body(...)):
     text = str(body.get("text") or "").strip()[:500]
     if not text:
         raise HTTPException(400, "Reminder text is empty")
-    rid = store.add_reminder(text, _reminder_due(body.get("due_at")), now_local())
+    rid = store.add_reminder(text, _reminder_due(body.get("due_at")), now_local(), _repeat(body))
     return store.get_reminder(rid)
+
+
+@app.post("/api/reminders/{rid}/snooze")
+async def snooze_reminder(rid: int, body: dict = Body(default={})):
+    """From a notification: ring again in N minutes (works even after the reminder has rung)."""
+    from datetime import timedelta
+
+    r = store.get_reminder(rid)
+    if not r:
+        raise HTTPException(404, "not found")
+    minutes = max(1, min(int(body.get("minutes") or 10), 24 * 60))
+    new = store.add_reminder(r["text"], now_local() + timedelta(minutes=minutes), now_local())
+    return store.get_reminder(new)
 
 
 @app.patch("/api/reminders/{rid}")
@@ -1004,7 +1103,7 @@ async def edit_reminder(rid: int, body: dict = Body(...)):
     if text == "":
         raise HTTPException(400, "Reminder text is empty")
     due = _reminder_due(body["due_at"]) if body.get("due_at") else None
-    r = store.update_reminder(rid, text, due)
+    r = store.update_reminder(rid, text, due, _repeat(body) if "repeat" in body else None)
     if not r:
         raise HTTPException(404, "not found")
     return r

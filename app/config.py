@@ -173,6 +173,10 @@ class Settings:
     actions_result_timeout_s: float = field(default_factory=lambda: _float("ACTIONS_RESULT_TIMEOUT_S", 4))
     actions_log_pii: bool = field(default_factory=lambda: _bool("ACTIONS_LOG_PII", False))
 
+    # --- reminder notifications when the app is closed (Web Push; optional `pywebpush`) ---
+    # push services want a contact in the VAPID "sub" claim: a mailto: or https: URL you control
+    vapid_subject: str = field(default_factory=lambda: _env("VAPID_SUBJECT", "mailto:saathi@example.com"))
+
     # --- action tools (app/tools/actions.py) ---
     # open_app / write_in_notepad: auto = only on Windows with HOST bound to this machine; 1 = on (Windows); 0 = off
     desktop_actions: str = field(default_factory=lambda: _env("DESKTOP_ACTIONS", "auto"))

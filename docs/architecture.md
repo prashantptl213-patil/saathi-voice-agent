@@ -91,6 +91,9 @@ data/               runtime data, not in git except data/docs/about-me.md
 | POST, PATCH, DELETE | `/api/lists/{id}/items[/{item}]` | Add items (`{text}`, comma-separated), tick/edit, remove |
 | POST | `/api/lists/{id}/clear-done` | Remove ticked items |
 | GET | `/api/brief?lang=` | Today's brief (data + text) |
+| GET, POST, PATCH, DELETE | `/api/memories[/{id}]` | Facts Saathi remembers about the user |
+| POST | `/api/reminders/{id}/snooze` | Ring again in `minutes` (from a notification) |
+| GET, POST | `/api/push/key`, `/api/push/subscribe`, `/api/push/unsubscribe`, `/api/push/test` | Web Push |
 | DELETE | `/api/data[?docs=true]` | Clear all chats, notes and reminders (and optionally docs) |
 | GET, POST | `/login`, `/logout` | Only when `APP_PASSWORD` is set |
 

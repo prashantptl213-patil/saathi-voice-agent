@@ -60,6 +60,22 @@
   | "Slower", "dheere bolo" / "faster", "jaldi bolo" | Changes how fast Saathi speaks |
   | "Cancel the timer", "timer band karo" | Stops running timers |
 
+## Memory, personality and notifications
+
+- **Memory**: say *"Remember that I'm vegetarian"* or *"Remember my sister's birthday is 12 March"*, and Saathi
+  uses it in later chats. *"Forget that…"* removes it. See, add, edit or delete memories in *Settings → Personality
+  & memory*, or switch memory off. Memories stay on your Saathi server. Saathi won't store passwords or card numbers.
+- **Personality**: *Settings → Personality*: Friendly (default), Professional, Funny, Didi (a caring elder sister)
+  or Patient teacher. Only the tone changes.
+- **Repeating reminders**: *"Remind me every day at 7 am to take my medicine"*, *"every Monday at 10"*,
+  *"on weekdays at 9:30"*, or pick *Daily / Weekdays / Weekly / Monthly* when adding one in the panel.
+- **Notifications when Saathi is closed**: *Settings → Notifications → Turn on notifications* (once per phone or
+  computer). Reminders then arrive as normal notifications with **Snooze 10 min** and **Open Saathi** buttons.
+  - The Saathi server sends them, so it must be running: on your PC, while `run.ps1` runs. On Cloud Run with the
+    default settings the server sleeps when nobody uses it, so notifications only go out while it's awake.
+  - On iPhone, install Saathi to the Home Screen first (Safari → Share → Add to Home Screen); Apple only allows
+    notifications for installed web apps.
+
 ## Talking to Saathi
 
 - **Hands-free** (default): click the mic once, then just talk. Saathi detects when you start and stop speaking.

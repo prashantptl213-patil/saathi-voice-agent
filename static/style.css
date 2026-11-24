@@ -916,3 +916,12 @@ input[type=range], .check input { accent-color: var(--accent); }
   .timers { right: 10px; bottom: 132px; }
   .timer-chip { padding: 4px 4px 4px 6px; }
 }
+
+/* Phase 3: settings rows */
+.push-row { justify-content: flex-start; flex-wrap: wrap; }
+#reminderForm .form-row select, .item-edit .form-row select { padding: 7px 8px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); }
+.card-sec code { font-family: var(--mono); font-size: 12px; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
+#memoryForm { margin: 4px 0 6px; }
+#reminderForm .form-row { flex-wrap: wrap; }
+#reminderForm .form-row input[type=datetime-local] { flex: 1 1 100%; }
+#reminderForm .form-row select { flex: 1; }

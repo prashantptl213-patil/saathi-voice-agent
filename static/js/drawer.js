@@ -4,6 +4,7 @@ import { $, h, iconBtn } from "./dom.js";
 import { app, emit, prefs, savePrefs } from "./state.js";
 import { toast } from "./toast.js";
 import { listIcon } from "./cards.js";
+import * as push from "./push.js";
 import { ask, copyText, undoable } from "./ui.js";
 
 let current = "docs";
@@ -36,6 +37,7 @@ export function select(tab) {
   });
   $("drawerTitle").textContent = { docs: "Documents", personal: "Notes & Reminders", lists: "Lists", settings: "Settings", latency: "Latency" }[tab];
   if (tab === "lists") refreshLists();
+  if (tab === "settings") { refreshMemories(); refreshPush(); }
   if (tab === "docs") refreshDocs();
   if (tab === "personal") refreshPersonal();
   if (tab === "latency") renderLatency();
@@ -84,6 +86,7 @@ let notes = [], reminders = [];
 const hidden = { notes: new Set(), reminders: new Set() };   // deleted, waiting for the Undo window to pass
 
 const fmtDue = (iso) => new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const REPEAT_LABEL = { daily: "every day", weekdays: "weekdays", weekly: "every week", monthly: "every month" };
 const fmtDay = (iso) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
 
 /** "2026-11-24T18:30" for <input type=datetime-local>, in local time. */
@@ -116,7 +119,7 @@ function renderReminders() {
   renderList($("reminderList"), list, (x) => {
     const li = h("li", { class: "item", dataset: { id: x.id } });
     const main = h("div", { class: "item-main" }, h("p", { class: "item-text", text: x.text }),
-      h("small", { class: "due", text: fmtDue(x.due_at) }));
+      h("small", { class: "due", text: fmtDue(x.due_at) + (x.repeat ? ` · ${REPEAT_LABEL[x.repeat]}` : "") }));
     li.append(main, itemActions(
       iconBtn("edit", `Edit reminder ${x.text}`, () => editReminder(li, x), { class: "icon-btn" }),
       iconBtn("x", `Cancel reminder ${x.text}`, () => cancelReminder(x), { class: "icon-btn" })));
@@ -127,14 +130,16 @@ function renderReminders() {
 function editReminder(li, x) {
   const text = h("input", { type: "text", value: x.text, maxlength: 500, "aria-label": "Reminder text" });
   const due = h("input", { type: "datetime-local", value: localInput(new Date(x.due_at)), "aria-label": "When" });
-  const form = h("form", { class: "item-edit" }, text, due,
+  const rep = h("select", { "aria-label": "Repeat" }, ...[["", "Once"], ["daily", "Daily"], ["weekdays", "Weekdays"],
+    ["weekly", "Weekly"], ["monthly", "Monthly"]].map(([v, t]) => h("option", { value: v, text: t, selected: (x.repeat || "") === v || null })));
+  const form = h("form", { class: "item-edit" }, text, h("div", { class: "form-row" }, due, rep),
     h("div", { class: "form-row" },
       h("button", { type: "button", class: "btn small", text: "Cancel", onclick: () => renderReminders() }),
       h("button", { type: "submit", class: "btn primary small", text: "Save" })));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     try {
-      Object.assign(x, await api.editReminder(x.id, { text: text.value.trim(), due_at: due.value }));
+      Object.assign(x, await api.editReminder(x.id, { text: text.value.trim(), due_at: due.value, repeat: rep.value }));
       renderReminders();   // closes the editor
       toast("Reminder updated", { type: "ok", timeout: 1500 });
     } catch (err) { toast(err.message, { type: "error" }); }
@@ -268,6 +273,72 @@ function bindLists() {
   });
 }
 
+// ------------------------------------------------------------------ memory
+let memories = [];
+
+export async function refreshMemories() {
+  try { memories = (await api.memories()).memories; } catch { return; }
+  renderMemories();
+}
+
+function renderMemories() {
+  renderList($("memoryList"), memories, (m) => {
+    const li = h("li", { class: "item" });
+    li.append(h("div", { class: "item-main" }, h("p", { class: "item-text", text: m.text })),
+      h("div", { class: "item-actions" },
+        iconBtn("edit", "Edit memory", async () => {
+          const r = await ask({ title: "Edit memory", confirm: "Save", input: { value: m.text, label: "Memory" } });
+          if (!r.ok) return;
+          try { await api.editMemory(m.id, r.value); refreshMemories(); } catch (e) { toast(e.message, { type: "error" }); }
+        }, { class: "icon-btn" }),
+        iconBtn("trash", "Forget this", () => undoable({
+          message: "Forgotten",
+          hide: () => { memories = memories.filter((x) => x.id !== m.id); renderMemories(); },
+          restore: () => refreshMemories(),
+          commit: () => api.deleteMemory(m.id),
+        }), { class: "icon-btn" })));
+    return li;
+  }, "Nothing remembered yet.");
+}
+
+// ------------------------------------------------------------------ notifications (Web Push)
+async function refreshPush() {
+  const st = await push.status();
+  const btn = $("pushToggle"), test = $("pushTest"), msg = $("pushStatus");
+  btn.disabled = !st.supported || !st.serverReady;
+  test.hidden = !st.subscribed;
+  btn.textContent = st.subscribed ? "Turn off on this device" : "Turn on notifications";
+  btn.classList.toggle("primary", !st.subscribed);
+  msg.textContent = !st.supported ? st.reason
+    : !st.serverReady ? st.reason
+    : st.permission === "denied" ? "Notifications are blocked for this site. Allow them in the browser's site settings."
+    : st.subscribed ? "On: this device gets reminder notifications when Saathi isn't open."
+    : "Get reminders as phone or desktop notifications when Saathi isn't open.";
+}
+
+function bindMemoryAndPush() {
+  $("memoryForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = $("memoryText").value.trim();
+    if (!text) return;
+    try { await api.addMemory(text); $("memoryText").value = ""; toast("I'll remember that", { type: "ok", timeout: 1500 }); refreshMemories(); }
+    catch (err) { toast(err.message, { type: "error" }); }
+  });
+  $("pushToggle").addEventListener("click", async () => {
+    $("pushToggle").disabled = true;
+    try {
+      const st = await push.status();
+      if (st.subscribed) { await push.disable(); toast("Notifications off on this device", { type: "ok" }); }
+      else { await push.enable(); toast("Notifications on. Try “Send a test”.", { type: "ok" }); }
+    } catch (err) { toast(err.message, { type: "error", timeout: 8000 }); }
+    refreshPush();
+  });
+  $("pushTest").addEventListener("click", async () => {
+    try { const r = await api.pushTest(); toast(r.sent ? "Test sent: it should appear in a moment" : "Couldn't deliver the test", { type: r.sent ? "ok" : "error" }); }
+    catch (err) { toast(err.message, { type: "error" }); }
+  });
+}
+
 function bindPersonal() {
   $("reminderDue").value = defaultDue();
   $("reminderForm").addEventListener("submit", async (e) => {
@@ -275,8 +346,9 @@ function bindPersonal() {
     const text = $("reminderText").value.trim();
     if (!text) return;
     try {
-      const r = await api.addReminder(text, $("reminderDue").value);
-      toast(`Reminder set for ${fmtDue(r.due_at)}`, { type: "ok" });
+      const r = await api.addReminder(text, $("reminderDue").value, $("reminderRepeat").value);
+      toast(`Reminder set for ${fmtDue(r.due_at)}${r.repeat ? `, ${REPEAT_LABEL[r.repeat]}` : ""}`, { type: "ok" });
+      $("reminderRepeat").value = "";
       $("reminderText").value = "";
       $("reminderDue").value = defaultDue();
       refreshPersonal();
@@ -328,6 +400,7 @@ export function syncSettingsForm() {
   $("vadSilence").value = prefs.vad_silence_ms; $("vadSilenceVal").textContent = `${prefs.vad_silence_ms} ms`;
   $("vadMin").value = prefs.vad_min_ms; $("vadMinVal").textContent = `${prefs.vad_min_ms} ms`;
   $("bargeIn").checked = prefs.barge_in; $("echoGuard").checked = prefs.echo_guard;
+  $("persona").value = prefs.persona || "friendly"; $("memoryOn").checked = prefs.memory !== false;
   $("muteSetting").checked = prefs.mute; $("soundCues").checked = prefs.sound_cues !== false; $("langModeSetting").value = prefs.lang_mode; $("theme").value = prefs.theme;
 }
 
@@ -336,7 +409,7 @@ function bindSettings() {
     ["voiceEn", "voice_en", (v) => v], ["voiceHi", "voice_hi", (v) => v], ["speed", "speed", Number],
     ["vadPos", "vad_pos", Number], ["vadSilence", "vad_silence_ms", Number], ["vadMin", "vad_min_ms", Number],
     ["sttEngine", "stt_engine", (v) => v], ["model", "model", (v) => v], ["thinking", "thinking", (v) => v],
-    ["langModeSetting", "lang_mode", (v) => v], ["theme", "theme", (v) => v],
+    ["langModeSetting", "lang_mode", (v) => v], ["theme", "theme", (v) => v], ["persona", "persona", (v) => v],
   ];
   for (const [id, key, conv] of map) {
     const el = $(id);
@@ -346,7 +419,7 @@ function bindSettings() {
       emit("settings-changed", key);
     });
   }
-  for (const [id, key] of [["bargeIn", "barge_in"], ["echoGuard", "echo_guard"], ["muteSetting", "mute"], ["soundCues", "sound_cues"]]) {
+  for (const [id, key] of [["bargeIn", "barge_in"], ["echoGuard", "echo_guard"], ["muteSetting", "mute"], ["soundCues", "sound_cues"], ["memoryOn", "memory"]]) {
     $(id).addEventListener("change", (e) => { savePrefs({ [key]: e.target.checked }); emit("settings-changed", key); });
   }
   document.querySelectorAll("[data-preview]").forEach((b) => b.addEventListener("click", () => {
@@ -434,6 +507,7 @@ export function init() {
   bindSettings();
   bindPersonal();
   bindLists();
+  bindMemoryAndPush();
   syncSettingsForm();
   app.drawer = { open, close, select };
 }

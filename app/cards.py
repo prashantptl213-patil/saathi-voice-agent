@@ -63,7 +63,9 @@ def make_card(name: str, args: dict, result: Any) -> dict | None:
             return card if card.get("matches") or card.get("headlines") else None
         if name == "add_reminder" and result.get("id"):
             return {"kind": "reminder", "id": result.get("id"), "text": (args or {}).get("text", ""),
-                    "due": result.get("due")}
+                    "due": result.get("due"), "repeat": result.get("repeat", "")}
+        if name == "remember" and result.get("remembered"):
+            return {"kind": "memory", "text": result["remembered"]}
         if name == "add_note" and result.get("id"):
             return {"kind": "note", "id": result.get("id"), "text": (args or {}).get("text", "")}
         if name in ("add_to_list", "show_list", "check_off_item") and result.get("list_card"):
@@ -90,6 +92,7 @@ _F = {  # tool -> (English, Hindi) suggestions; {place} / {query} come from the 
     "list_reminders": (["Cancel my next reminder", "Remind me tomorrow at 9 am"],
                        ["मेरा अगला रिमाइंडर कैंसल करो", "कल सुबह 9 बजे याद दिलाना"]),
     "add_note": (["Show my notes", "Add another note"], ["मेरे नोट्स दिखाओ", "एक और नोट जोड़ो"]),
+    "remember": (["What do you remember about me?"], ["तुम्हें मेरे बारे में क्या याद है?"]),
     "list_notes": (["Add a note", "Remind me about my latest note tomorrow"],
                    ["एक नोट जोड़ो", "कल मेरे आख़िरी नोट की याद दिलाना"]),
     "web_search": (["Tell me more", "Any newer updates?", "Summarize that in one line"],

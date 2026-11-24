@@ -15,6 +15,8 @@ export const DEFAULTS = {
   stt_engine: "",             // "" = server default
   model: "", thinking: "default",
   sidebar_collapsed: false,
+  persona: "friendly",        // friendly | professional | funny | didi | teacher (app/llm.py PERSONAS)
+  memory: true,               // use remembered facts in replies
   sound_cues: true,
   volume: 1,                  // reply volume (voice: "louder" / "awaaz kam karo")           // soft tones: listening, got it, tool done, reminder
   font_size: "medium",         // small | medium | large (voice: "make the text bigger")

@@ -98,7 +98,7 @@ function send(obj) {
 function sendSettings() {
   send({ type: "settings", voice_en: prefs.voice_en, voice_hi: prefs.voice_hi, speed: prefs.speed,
     lang_mode: prefs.lang_mode, mute: prefs.mute, stt_engine: prefs.stt_engine || undefined,
-    model: prefs.model || undefined, thinking: prefs.thinking || "default" });
+    model: prefs.model || undefined, thinking: prefs.thinking || "default", persona: prefs.persona, memory: prefs.memory !== false });
 }
 
 // ====================================================================== turn bookkeeping
@@ -188,6 +188,7 @@ function onMessage(m) {
       if (m.type === "tool") caption(`Using <b>${escapeHtml((chat.TOOL_META[m.name] || ["", m.name])[1])}</b>…`);
       if (m.type === "tool_result" && /note|reminder/.test(m.name)) drawer.refreshPersonal();
       if (m.type === "tool_result" && /list|check_off/.test(m.name)) drawer.refreshLists();
+      if (m.type === "tool_result" && /remember|forget/.test(m.name)) drawer.refreshMemories();
       if (m.citations && m.citations.length) chat.renderCitations(turnEl[m.turn], m.citations);
       break;
     case "speak":

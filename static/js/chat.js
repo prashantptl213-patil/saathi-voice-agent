@@ -19,6 +19,7 @@ export const TOOL_META = {
   voice_mode: ["🎙", "Voice mode"], open_website: ["🌐", "Open website"], open_app: ["🖥", "Open app"],
   write_in_notepad: ["🗒", "Notepad"], add_to_list: ["🛒", "List"], show_list: ["🛒", "List"],
   check_off_item: ["✅", "Ticked off"], set_timer: ["⏱", "Timer"], get_daily_brief: ["☀️", "Your day"],
+  remember: ["🧠", "Remembered"], forget: ["🧠", "Forgot"],
 };
 
 // ------------------------------------------------------------------ scrolling
