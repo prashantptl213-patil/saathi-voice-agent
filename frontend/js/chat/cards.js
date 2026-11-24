@@ -1,8 +1,8 @@
 // Rich answer cards under a reply (made by app/cards.py): weather, cricket, reminder, note.
-import { api } from "./api.js";
-import { h } from "./dom.js";
-import { emit } from "./state.js";
-import { toast } from "./toast.js";
+import { api } from "../core/api.js";
+import { h } from "../core/dom.js";
+import { emit } from "../core/state.js";
+import { toast } from "../core/toast.js";
 
 const deg = (x) => (x == null ? "–" : `${x}°`);
 

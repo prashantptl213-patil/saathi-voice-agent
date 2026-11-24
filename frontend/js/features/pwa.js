@@ -1,6 +1,6 @@
 // PWA + phone helpers: service worker, install prompt, screen wake lock, microphone permission screens.
-import { $ } from "./dom.js";
-import { prefs, savePrefs } from "./state.js";
+import { $ } from "../core/dom.js";
+import { prefs, savePrefs } from "../core/state.js";
 
 // ------------------------------------------------------------------ where are we running?
 // A Trusted Web Activity (the Android app) opens start_url "/?source=twa" with referrer android-app://<package>.

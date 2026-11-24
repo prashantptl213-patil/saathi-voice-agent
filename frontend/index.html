@@ -19,7 +19,7 @@
     // apply the saved theme before first paint (no flash)
     try { const t = JSON.parse(localStorage.getItem("saathi.prefs") || "{}").theme; if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (_) {}
   </script>
-  <link rel="stylesheet" href="/static/style.css" />
+  <link rel="stylesheet" href="/static/css/style.css" />
   <!-- Silero VAD in the browser (open source, runs locally via WASM) -->
   <script defer src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.29/dist/bundle.min.js"></script>

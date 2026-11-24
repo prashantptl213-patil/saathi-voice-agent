@@ -14,7 +14,7 @@ from backend.api import pwa
 from backend.core.config import settings  # noqa: E402
 from backend.main import app  # noqa: E402
 
-STATIC = Path(__file__).resolve().parent.parent / "static"
+STATIC = Path(__file__).resolve().parent.parent / "frontend"
 
 
 @pytest.fixture

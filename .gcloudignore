@@ -23,5 +23,5 @@ backup-*/
 *.jks
 
 # fetched at build time by the Dockerfile
-static/vendor/
+frontend/vendor/
 docs/

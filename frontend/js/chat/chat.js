@@ -1,9 +1,9 @@
 // Message list: rendering, streaming, smart auto-scroll, lazy loading, chips and actions.
-import { $, h, icon, iconBtn, fmtTime, fmtFull, reducedMotion } from "./dom.js";
+import { $, h, icon, iconBtn, fmtTime, fmtFull, reducedMotion } from "../core/dom.js";
 import { renderCard } from "./cards.js";
-import { renderMarkdown } from "./markdown.js";
-import { app, emit, getMap, setMapItem } from "./state.js";
-import { copyText, moreButton } from "./ui.js";
+import { renderMarkdown } from "../core/markdown.js";
+import { app, emit, getMap, setMapItem } from "../core/state.js";
+import { copyText, moreButton } from "../core/ui.js";
 
 const scroller = () => $("messages");
 const list = () => $("msgList");

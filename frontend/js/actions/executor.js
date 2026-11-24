@@ -4,7 +4,7 @@
 // run(name, args) -> { status: "ok" | "error" | "ambiguous" | "not_found", detail?, options?, text?, count? }
 // App-specific behaviour (theme, panels, search box...) comes from hooks passed to configure().
 // Adding an action = a registry entry on the server + one handler below.
-import * as timers from "../timers.js";
+import * as timers from "../features/timers.js";
 import { displayName, findElement } from "./lookup.js";
 
 let hooks = {};

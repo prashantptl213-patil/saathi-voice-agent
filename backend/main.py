@@ -28,7 +28,7 @@ from backend.ws import endpoint
 logging.basicConfig(level=getattr(logging, settings.log_level, logging.INFO),
                     format="%(asctime)s %(levelname)-5s %(name)s: %(message)s", datefmt="%H:%M:%S")
 log = logging.getLogger("server")
-FRONTEND = ROOT / "static"
+FRONTEND = ROOT / "frontend"
 
 
 @asynccontextmanager

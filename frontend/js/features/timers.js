@@ -1,8 +1,8 @@
 // Countdown timers ("5 minute ka timer lagao"). They run in the browser, survive a reload (localStorage),
 // show as floating chips with a progress ring, and ring with a chime + notice (+ vibration on phones).
-import { cue } from "./cues.js";
-import { $, h, iconBtn } from "./dom.js";
-import { toast } from "./toast.js";
+import { cue } from "../voice/cues.js";
+import { $, h, iconBtn } from "../core/dom.js";
+import { toast } from "../core/toast.js";
 
 const KEY = "saathi.timers";
 let timers = load();

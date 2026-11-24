@@ -17,7 +17,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "static" / "vendor"
+OUT = ROOT / "frontend" / "vendor"
 
 # Keep these versions in sync with the CDN URLs in static/index.html and static/js/mic.js.
 PACKAGES = {

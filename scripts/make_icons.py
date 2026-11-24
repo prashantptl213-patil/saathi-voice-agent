@@ -18,7 +18,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "static" / "icons"
+OUT = ROOT / "frontend" / "icons"
 
 BG = (15, 17, 21)          # --bg (dark theme)
 ACCENT = (240, 149, 79)    # --accent (dark theme)

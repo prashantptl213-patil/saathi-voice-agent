@@ -1,19 +1,23 @@
 // Saathi front-end entry: WebSocket protocol, turn/state machine, voice controls, wiring.
-import { api } from "./api.js";
-import { KIND, parseFrame, player } from "./audio.js";
-import * as chat from "./chat.js";
-import { cue } from "./cues.js";
-import { $, h, debounce, escapeHtml, setIcon } from "./dom.js";
+import { api } from "./core/api.js";
+import { KIND, parseFrame, player } from "./voice/audio.js";
+import * as chat from "./chat/chat.js";
+import { cue } from "./voice/cues.js";
+import { $, h, debounce, escapeHtml, setIcon } from "./core/dom.js";
 import * as actions from "./actions/executor.js";
-import * as drawer from "./drawer.js";
-import * as mic from "./mic.js";
-import * as pwa from "./pwa.js";
-import * as sidebar from "./sidebar.js";
-import { app, emit, on, prefs, savePrefs } from "./state.js";
-import * as timers from "./timers.js";
-import { toast } from "./toast.js";
-import { ask, closeMenu, menu } from "./ui.js";
-import * as voice from "./voice.js";
+import * as drawer from "./panels/drawer.js";
+import * as mic from "./voice/mic.js";
+import * as pwa from "./features/pwa.js";
+import * as sidebar from "./chat/sidebar.js";
+import { app, emit, on, prefs, savePrefs } from "./core/state.js";
+import * as timers from "./features/timers.js";
+import { toast } from "./core/toast.js";
+import { ask, closeMenu, menu } from "./core/ui.js";
+import * as voice from "./voice/voice.js";
+import * as wake from "./voice/wake.js";
+import * as translate from "./features/translate.js";
+import { applyTheme, isDark } from "./features/theme.js";
+import { hideBanner, showBanner, showLoad } from "./core/banner.js";
 
 const SUGGESTIONS = [
   [new Date().getHours() < 12 ? "Good morning! Brief me" : "What's my day like?", "Your day · weather, reminders, lists", "☀️", "sun"],
@@ -168,7 +172,7 @@ function onMessage(m) {
       break;
     case "mode":
       app.translate = m.translate || null;
-      renderTranslateBar();
+      translate.render();
       break;
     case "stt_rejected":
       if (!accept(m.turn, true)) return;
@@ -311,22 +315,10 @@ const MIC_LABEL = {
   thinking: "Thinking", speaking: "Speaking — talk or press Esc to interrupt",
 };
 
-// ---- wake word ("Hey Saathi"): while asleep, phrases go to the server only to check for the name (app/wake.py)
-const AWAKE_MS = 8000;      // after "Hey Saathi" or a reply, follow-ups don't need the name
-let awakeUntil = 0;
-let awakeTimer = 0;
-const wakeOn = () => prefs.wake_word && prefs.mic_mode !== "ptt";
-const asleep = () => wakeOn() && Date.now() > awakeUntil;
-const wakeName = () => $("assistantName").textContent || "Saathi";
+function restState() { return app.listening ? (wake.asleep() ? "waiting" : "listening") : "idle"; }
 
-function wakeUp(ms = AWAKE_MS) {
-  if (!wakeOn()) return;
-  awakeUntil = Date.now() + ms;
-  clearTimeout(awakeTimer);
-  awakeTimer = setTimeout(() => { if (app.ui === "listening") setUi(restState()); }, ms + 50);
-}
-
-function restState() { return app.listening ? (asleep() ? "waiting" : "listening") : "idle"; }
+// stay awake for follow-ups; the mic button goes back to "waiting" when the window ends
+function wakeUp(ms) { wake.wakeUp(ms, () => { if (app.ui === "listening") setUi(restState()); }); }
 
 function setUi(s) {
   const prev = app.ui;
@@ -340,7 +332,7 @@ function setUi(s) {
   voice.setState(s);
   if (voice.isOpen()) pwa.keepAwake(s !== "idle");   // screen stays on while voice mode is busy
   if (s === "listening") caption(prefs.mic_mode === "ptt" ? "Hold the mic or <kbd>Space</kbd> to talk" : "Listening… just speak");
-  else if (s === "waiting") caption(`Say “<b>Hey ${escapeHtml(wakeName())}</b>” to talk`);
+  else if (s === "waiting") caption(`Say “<b>Hey ${escapeHtml(wake.assistantName())}</b>” to talk`);
   else if (s === "hearing") caption("Hearing you…");
   else if (s === "transcribing") caption("Transcribing…");
   else if (s === "idle" && !$("caption").innerHTML.includes("catch")) caption("");
@@ -421,26 +413,9 @@ function chatMenuItems() {
   const c = app.conversationId ? sidebar.get(app.conversationId) : null;
   const items = [{ label: "New chat", icon: "plus", run: newChat }];
   if (c) items.push("sep", ...sidebar.chatMenu(c));
-  items.push("sep", app.translate
-    ? { label: "Exit translate mode", icon: "x", run: () => setTranslate(null) }
-    : { label: "Translate mode (Hindi ⇄ English)", icon: "wave", run: () => setTranslate("auto") });
+  items.push("sep", translate.menuItem());
   items.push({ label: "Keyboard shortcuts", icon: "keyboard", run: showShortcuts });
   return items;
-}
-
-// ---- translate mode: every message is said back in the other language (Gemini translates, app/main.py)
-const TRANSLATE_LABEL = { auto: "Hindi ⇄ English", en: "Into English", hi: "Into Hindi" };
-
-function setTranslate(target) {
-  if (!send({ type: "translate", target })) { toast("Not connected to the server", { type: "error" }); return; }
-  toast(target ? `Translate mode: ${TRANSLATE_LABEL[target]}` : "Translate mode off", { type: "ok", timeout: 1800 });
-}
-
-function renderTranslateBar() {
-  const on = !!app.translate;
-  $("translateBar").hidden = !on;
-  if (on) $("translateTarget").value = app.translate;
-  $("input").placeholder = on ? "Type or say something to translate…" : `Message ${wakeName()}…`;
 }
 
 async function renameChat(c) {
@@ -479,7 +454,7 @@ on("speech-start", () => {
     if (echoGuardActive()) { pendingBarge = { n: 0 }; return; }  // confirm in vad-prob
     interrupt();
   }
-  if (!asleep()) setUi("hearing");   // waiting for "Hey Saathi": background talk doesn't light up the UI
+  if (!wake.asleep()) setUi("hearing");   // waiting for "Hey Saathi": background talk doesn't light up the UI
 });
 
 on("vad-prob", (p) => {
@@ -508,7 +483,7 @@ function sendAudio(audio) {
   if (!ws || ws.readyState !== 1) { toast("Not connected to the server", { type: "error" }); setUi(restState()); return; }
   pendingStart = performance.now();
   pendingVoice = true;
-  if (asleep() && !player.playing && !app.generating) {
+  if (wake.asleep() && !player.playing && !app.generating) {
     send({ type: "audio_meta", wake: true });   // only answer if it starts (or ends) with "Hey Saathi"
     ws.send(audio.slice().buffer);
     setUi(restState());
@@ -735,16 +710,6 @@ function closeMobileSidebar() {
   if (!(drawer.isOpen() && window.matchMedia("(max-width: 767px)").matches)) $("scrim").hidden = true;
 }
 
-function effectiveDark() {
-  return prefs.theme === "dark" || (prefs.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-}
-function applyTheme() {
-  const root = document.documentElement;
-  if (prefs.theme === "system") delete root.dataset.theme; else root.dataset.theme = prefs.theme;
-  setIcon($("themeBtn"), effectiveDark() ? "sun" : "moon");
-  $("themeBtn").setAttribute("aria-label", effectiveDark() ? "Switch to light theme" : "Switch to dark theme");
-}
-
 function setMute(m) {
   savePrefs({ mute: m });
   $("muteBtn").setAttribute("aria-pressed", String(m));
@@ -753,44 +718,6 @@ function setMute(m) {
   if (m) player.stop();
   drawer.syncSettingsForm();
   sendSettings();
-}
-
-// ====================================================================== health banner
-const banners = {};
-function showBanner(key, text, kind = "", action = null) {
-  banners[key] = { text, kind, action };
-  renderBanner();
-}
-function hideBanner(key) { delete banners[key]; renderBanner(); }
-function renderBanner() {
-  const b = $("banner");
-  const entry = banners.reconnect || banners.error || banners.load;
-  if (!entry) { b.hidden = true; return; }
-  b.hidden = false;
-  b.className = `banner ${entry.kind}`;
-  b.innerHTML = "";
-  b.append(h("span", { html: entry.text }));
-  if (entry.progress !== undefined) b.append(h("span", { class: "bar" }, h("i", { style: `width:${entry.progress}%` })));
-  if (entry.action) b.append(h("button", { type: "button", class: "btn small", text: entry.action.label, onclick: entry.action.run }));
-}
-
-function showLoad(load) {
-  if (!load) return;
-  const parts = ["stt", "tts", "rag"];
-  const mark = (s) => (s === "ready" ? "✓" : s === "error" ? "✗" : "…");
-  const ready = parts.filter((p) => load[p] === "ready" || load[p] === "error").length;
-  const detail = (load.detail && load.detail.stt) || {};
-  const sttDetail = Object.entries(detail).map(([k, v]) => `${k} ${mark(v)}`).join(", ");
-  if (ready < parts.length) {
-    banners.load = { text: `Loading models — STT ${mark(load.stt)}${sttDetail ? ` (${sttDetail})` : ""} · TTS ${mark(load.tts)} · Documents ${mark(load.rag)}`,
-      kind: "", progress: Math.round((ready / parts.length) * 100) };
-  } else delete banners.load;
-  if (load.errors && load.errors.length) {
-    $("healthInfo").textContent = "Errors: " + load.errors.join(" | ");
-    if (!banners.errorShown) { toast("Some models failed to load: " + load.errors.join(" | "), { type: "error", timeout: 12000 }); banners.errorShown = true; }
-  }
-  renderBanner();
-  return ready === parts.length;
 }
 
 async function pollHealth() {
@@ -866,7 +793,7 @@ function wire() {
   // header
   $("langMode").value = prefs.lang_mode;
   $("langMode").addEventListener("change", (e) => { savePrefs({ lang_mode: e.target.value }); drawer.syncSettingsForm(); sendSettings(); });
-  $("themeBtn").addEventListener("click", () => { savePrefs({ theme: effectiveDark() ? "light" : "dark" }); applyTheme(); drawer.syncSettingsForm(); });
+  $("themeBtn").addEventListener("click", () => { savePrefs({ theme: isDark() ? "light" : "dark" }); applyTheme(); drawer.syncSettingsForm(); });
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
   $("drawerBtn").addEventListener("click", () => (drawer.isOpen() ? drawer.close() : drawer.open()));
   $("voiceModeBtn").addEventListener("click", () => voice.openVoice());
@@ -884,8 +811,7 @@ function wire() {
     msg.classList.toggle("show-actions", on);
   });
   $("chatMenuBtn").addEventListener("click", (e) => { e.stopPropagation(); menu($("chatMenuBtn"), chatMenuItems()); });
-  $("translateTarget").addEventListener("change", (e) => setTranslate(e.target.value));
-  $("translateExit").addEventListener("click", () => setTranslate(null));
+  translate.init(send);
   $("chatTitle").addEventListener("dblclick", () => { const c = sidebar.get(app.conversationId); if (c) renameChat(c); });
   $("shortcutsLink").addEventListener("click", showShortcuts);
   $("shortcutsClose").addEventListener("click", () => $("shortcutsDialog").close());
@@ -1001,9 +927,9 @@ function wire() {
     if (key === "mute") setMute(prefs.mute);
     if (key === "lang_mode") $("langMode").value = prefs.lang_mode;
     if (key === "wake_word") {
-      awakeUntil = 0;
+      wake.sleep();
       if (["listening", "waiting"].includes(app.ui)) setUi(restState());
-      if (prefs.wake_word && !app.listening && prefs.mic_mode !== "ptt") toast("Turn on the mic, then say “Hey " + wakeName() + "”", { type: "info" });
+      if (prefs.wake_word && !app.listening && prefs.mic_mode !== "ptt") toast("Turn on the mic, then say “Hey " + wake.assistantName() + "”", { type: "info" });
     }
     pushSettings();
   });

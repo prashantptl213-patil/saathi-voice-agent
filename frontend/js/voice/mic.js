@@ -1,7 +1,7 @@
 // Microphone: hands-free (Silero VAD v5 via @ricky0123/vad-web 0.0.29) and push-to-talk (AudioWorklet).
 // Emits on the bus: "speech-start", "speech-end" {audio: Float32Array 16 kHz}, "misfire", "level" (0..1),
 // "vad-prob" (0..1), "ptt-start", "ptt-end" {audio}.
-import { emit, prefs, app } from "./state.js";
+import { emit, prefs, app } from "../core/state.js";
 
 // The server sets window.SAATHI_ASSETS: /static/vendor/... when scripts/fetch_vendor.py has run, else the CDN.
 const ASSETS = window.SAATHI_ASSETS || {};

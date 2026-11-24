@@ -32,7 +32,7 @@ data/docs/*
 !data/docs/about-me.md
 
 # --- downloaded browser assets (scripts/fetch_vendor.py) ---
-static/vendor/
+frontend/vendor/
 
 # --- model caches (GBs) ---
 data/models/

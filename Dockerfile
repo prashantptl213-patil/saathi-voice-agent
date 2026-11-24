@@ -54,8 +54,8 @@ COPY --from=deps /opt/venv /opt/venv
 COPY --from=models --chown=saathi:saathi /models /models
 WORKDIR /app
 COPY backend backend
-COPY static static
-COPY --from=vendor /build/static/vendor static/vendor
+COPY frontend frontend
+COPY --from=vendor /build/frontend/vendor frontend/vendor
 COPY data/docs/about-me.md sample/about-me.md
 COPY deploy/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh && sed -i 's/\r$//' /entrypoint.sh

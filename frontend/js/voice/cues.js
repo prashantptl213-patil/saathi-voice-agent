@@ -1,6 +1,6 @@
 // Soft sound cues, synthesized with WebAudio (no files): listening starts / stops, a tool finished, a reminder,
 // an error. Quiet and short (< 0.25 s) so voice detection never mistakes them for speech. Settings → "Sound cues".
-import { prefs } from "./state.js";
+import { prefs } from "../core/state.js";
 
 let ctx = null;
 

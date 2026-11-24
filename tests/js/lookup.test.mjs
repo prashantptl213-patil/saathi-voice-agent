@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { findElement, labelsOf, normalize, similarity } from "../../static/js/actions/lookup.js";
+import { findElement, labelsOf, normalize, similarity } from "../../frontend/js/actions/lookup.js";
 
 /** A minimal stand-in for a DOM element. */
 function el({ tag = "button", text = "", attrs = {}, id = "", labels = [] } = {}) {

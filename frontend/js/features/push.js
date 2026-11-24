@@ -1,6 +1,6 @@
 // Reminder notifications when Saathi isn't open (Web Push). The server side is app/push.py; the service worker
 // (sw.js) shows the notification and handles "Snooze 10 min".
-import { api } from "./api.js";
+import { api } from "../core/api.js";
 
 function keyBytes(b64) {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);

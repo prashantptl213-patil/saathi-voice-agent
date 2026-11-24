@@ -1,10 +1,10 @@
 // Conversation sidebar: grouped list (Pinned / Today / Yesterday / Last 7 days / Older), search,
 // rename, pin, delete.
-import { api } from "./api.js";
-import { $, h, icon, debounce } from "./dom.js";
-import { app, emit } from "./state.js";
-import { toast } from "./toast.js";
-import { moreButton, undoable } from "./ui.js";
+import { api } from "../core/api.js";
+import { $, h, icon, debounce } from "../core/dom.js";
+import { app, emit } from "../core/state.js";
+import { toast } from "../core/toast.js";
+import { moreButton, undoable } from "../core/ui.js";
 
 let items = [];
 let query = "";

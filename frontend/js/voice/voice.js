@@ -1,9 +1,9 @@
 // Full-screen "Voice mode" overlay with an animated orb (mic level while you talk,
 // playback level while Saathi speaks).
-import { $ } from "./dom.js";
+import { $ } from "../core/dom.js";
 import { player } from "./audio.js";
-import { app, on } from "./state.js";
-import { keepAwake, releaseAwake } from "./pwa.js";
+import { app, on } from "../core/state.js";
+import { keepAwake, releaseAwake } from "../features/pwa.js";
 
 let raf = 0;
 let micLevel = 0;
