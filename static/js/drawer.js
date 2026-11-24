@@ -401,7 +401,7 @@ export function syncSettingsForm() {
   $("vadMin").value = prefs.vad_min_ms; $("vadMinVal").textContent = `${prefs.vad_min_ms} ms`;
   $("bargeIn").checked = prefs.barge_in; $("echoGuard").checked = prefs.echo_guard;
   $("persona").value = prefs.persona || "friendly"; $("memoryOn").checked = prefs.memory !== false;
-  $("muteSetting").checked = prefs.mute; $("soundCues").checked = prefs.sound_cues !== false; $("langModeSetting").value = prefs.lang_mode; $("theme").value = prefs.theme;
+  $("muteSetting").checked = prefs.mute; $("soundCues").checked = prefs.sound_cues !== false; $("wakeWord").checked = !!prefs.wake_word; $("langModeSetting").value = prefs.lang_mode; $("theme").value = prefs.theme;
 }
 
 function bindSettings() {
@@ -419,7 +419,7 @@ function bindSettings() {
       emit("settings-changed", key);
     });
   }
-  for (const [id, key] of [["bargeIn", "barge_in"], ["echoGuard", "echo_guard"], ["muteSetting", "mute"], ["soundCues", "sound_cues"], ["memoryOn", "memory"]]) {
+  for (const [id, key] of [["bargeIn", "barge_in"], ["echoGuard", "echo_guard"], ["muteSetting", "mute"], ["soundCues", "sound_cues"], ["memoryOn", "memory"], ["wakeWord", "wake_word"]]) {
     $(id).addEventListener("change", (e) => { savePrefs({ [key]: e.target.checked }); emit("settings-changed", key); });
   }
   document.querySelectorAll("[data-preview]").forEach((b) => b.addEventListener("click", () => {

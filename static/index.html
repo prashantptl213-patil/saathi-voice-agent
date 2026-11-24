@@ -87,6 +87,14 @@
       <div class="timers" id="timers" aria-label="Running timers" hidden></div>
 
       <footer class="composer-wrap">
+        <div class="translate-bar" id="translateBar" role="status" hidden>
+          <span class="tb-ico" aria-hidden="true">🌐</span><b>Translate mode</b>
+          <label class="sr-only" for="translateTarget">Translate</label>
+          <select id="translateTarget">
+            <option value="auto">Hindi ⇄ English</option><option value="en">Into English</option><option value="hi">Into Hindi</option>
+          </select>
+          <button class="btn small" id="translateExit" type="button">Exit</button>
+        </div>
         <div class="caption" id="caption" aria-live="polite"></div>
         <form class="composer" id="composer" autocomplete="off">
           <button class="icon-btn" id="attachBtn" type="button" aria-label="Attach file to your documents" title="Add to documents"><svg class="i"><use href="#i-clip"/></svg></button>
@@ -209,6 +217,10 @@
         <label class="field"><span>Speed <small id="speedVal"></small></span><input type="range" id="speed" min="0.7" max="1.4" step="0.05" /></label>
         <label class="check"><input type="checkbox" id="muteSetting" /> Mute voice (text-only replies)</label>
         <label class="check"><input type="checkbox" id="soundCues" /> Sound cues (a soft tone when listening starts and stops, and for reminders)</label>
+        <label class="check"><input type="checkbox" id="wakeWord" /> Wake word: with the mic on, only answer after “Hey Saathi”</label>
+        <p class="hint">Say “Hey Saathi, …” (or “Saathi, …”). For a few seconds after a reply you can carry on without it.
+          Each phrase is checked by your Saathi server's speech-to-text and dropped unless it is for Saathi. Works while
+          this page is open and the mic is on.</p>
 
         </section><section class="card-sec"><h3>Listening</h3>
         <label class="field"><span>Language mode</span>

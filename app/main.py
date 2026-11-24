@@ -50,6 +50,7 @@ from .text_utils import SentenceChunker, detect_lang, is_hindi, is_romanized_hin
 from .tools import registry
 from .tools.builtin import now_local, store
 from .tts import PREVIEW, to_pcm16, tts
+from .wake import split_wake
 
 logging.basicConfig(level=getattr(logging, settings.log_level, logging.INFO), format="%(asctime)s %(levelname)-5s %(name)s: %(message)s",
                     datefmt="%H:%M:%S")
@@ -184,6 +185,9 @@ class Session:
         self.persona = "friendly"      # Settings -> Personality (app/llm.py PERSONAS)
         self.memory_on = True          # Settings -> Memory: use remembered facts in replies
         self.last_lang = "en"
+        self.translate: str | None = None   # translate mode: "auto" | "en" | "hi" (target), None = off
+        self.next_wake = False              # the next audio frame needs the wake word ("Hey Saathi")
+        self.wake_hits = security.RateLimiter(120, 60)   # wake-gated phrases (background chatter) per minute
         self._pending_metrics: dict[int, TurnTimer] = {}
         self.actions = ActionSession(self.send)   # voice actions: confirmations, questions, browser round trips
 
@@ -218,11 +222,14 @@ class Session:
             self.task.cancel()
 
     def start_turn(self, *, audio: np.ndarray | None = None, text: str | None = None,
-                   regenerate: bool = False) -> None:
+                   regenerate: bool = False, wake: bool = False) -> None:
         prev = self.task
         self.cancel()
         self.turn += 1
-        self.task = asyncio.create_task(self._run_turn(self.turn, audio, text, prev, regenerate))
+        self.task = asyncio.create_task(self._run_turn(self.turn, audio, text, prev, regenerate, wake))
+
+    def busy(self) -> bool:
+        return bool(self.task and not self.task.done())
 
     def bind(self, cid: str | None) -> dict | None:
         self.cancel()
@@ -304,14 +311,44 @@ class Session:
         if clip is not None and tid == self.turn:
             await self.send_audio(tid, 0xFFFF, (clip, tts.sr), KIND_FILLER)
 
+    async def _wake_stt(self, audio: np.ndarray):
+        """Wake-word mode: transcribe a phrase and keep it only if it is addressed to Saathi.
+        Returns (STTResult, request text) or None. Long phrases are checked on their first 3 s first (cheap)."""
+        def run(a):
+            return stt.transcribe(a, self.lang_mode, self.stt_engine, self.last_lang == "hi")
+
+        if len(audio) > 4 * 16000:
+            head = await asyncio.to_thread(run, audio[:3 * 16000])
+            if split_wake(head.text or head.raw or "") is None:
+                return None
+        res = await asyncio.to_thread(run, audio)
+        rest = split_wake(res.text or res.raw or "")
+        if rest is None:
+            return None
+        return res, rest
+
     async def _run_turn(self, tid: int, audio: np.ndarray | None, text: str | None,
-                        prev: asyncio.Task | None = None, regenerate: bool = False) -> None:
+                        prev: asyncio.Task | None = None, regenerate: bool = False, wake: bool = False) -> None:
         if prev is not None and not prev.done():
             # let the interrupted turn finish rolling back the conversation first
             await asyncio.gather(prev, return_exceptions=True)
         tm = TurnTimer()
         stt_info: dict = {}
-        if audio is not None:
+        if audio is not None and wake:
+            got = await self._wake_stt(audio)
+            tm.mark("stt_done")
+            if got is None or not got[1]:
+                # not for Saathi (dropped, nothing saved), or just "Hey Saathi" (the browser now waits for the request)
+                await self.send({"type": "wake" if got else "wake_miss", "turn": tid})
+                latency_log.info(tm.line(tid) + (" | wake=name-only" if got else " | wake=miss"))
+                return
+            res, text = got
+            raw = text
+            stt_info = res.as_dict()
+            tm.info.update(stt=res.engine, lang=res.lang, wake="yes")
+            await self.send({"type": "status", "state": "transcribing", "turn": tid})
+            lang = self.lang_mode if self.lang_mode in ("en", "hi") else (res.lang or detect_lang(text))
+        elif audio is not None:
             await self.send({"type": "status", "state": "transcribing", "turn": tid})
             res = await asyncio.to_thread(stt.transcribe, audio, self.lang_mode, self.stt_engine,
                                           self.last_lang == "hi")
@@ -332,6 +369,8 @@ class Session:
             tm.info.update(lang=lang, input="text")
         # instant voice controls ("ruko", "repeat that", "louder"): run in the browser, nothing saved, no model
         cmd = None if regenerate or self.actions.gate.pending else commands.match(text)
+        if cmd and self.translate and not cmd.quick and cmd.name != "translate":
+            cmd = None   # translate mode: "good morning" is something to translate, not the morning brief
         if cmd and cmd.quick:
             label = commands.QUICK_LABEL[cmd.name][1 if lang == "hi" else 0]
             await self.send({"type": "command", "turn": tid, "name": cmd.name, "args": cmd.args, "label": label,
@@ -349,11 +388,22 @@ class Session:
                          "conversation_id": cid, "regenerate": regenerate, "timings": dict(tm.marks)})
         await self.send({"type": "status", "state": "thinking", "turn": tid})
 
+        if cmd and cmd.name == "translate":   # translate mode on / off
+            out = self._translate_mode(cmd.args.get("target"), lang)
+            await self.send({"type": "mode", "turn": tid, "translate": self.translate})
+            await self._local_turn(tid, cid, text, lang, out, tm)
+            return
         if cmd:   # timer / morning brief: answered here, saved like any reply
             out = await self._command_turn(cmd, lang)
             tm.mark("router_done")
             tm.info.update(route=f"local:{cmd.name}", router="command")
             await self._local_turn(tid, cid, text, lang, out, tm)
+            return
+        if self.translate:   # translate mode: say it in the other language (not added to Gemini's chat context)
+            out = await self._translate_turn(text, lang)
+            tm.mark("router_done")
+            tm.info.update(route="translate", router="translate")
+            await self._local_turn(tid, cid, text, out.args.get("lang", lang), out, tm, remember=False)
             return
 
         llm_text = text
@@ -474,12 +524,42 @@ class Session:
         return Outcome("reply", "command:brief", display, speech, tool="get_daily_brief", args={}, result=brief,
                        engine="Saathi (instant)")
 
+    def _translate_mode(self, target: str | None, lang: str) -> Outcome:
+        self.translate = target if target in ("auto", "en", "hi") else None
+        if self.translate is None:
+            text = ("अनुवाद मोड बंद। अब मैं पहले की तरह जवाब दूँगी।" if lang == "hi"
+                    else "Translate mode is off. Back to normal.")
+        else:
+            how = {"auto": ("Hindi ⇄ English", "हिंदी ⇄ अंग्रेज़ी"), "en": ("into English", "अंग्रेज़ी में"),
+                   "hi": ("into Hindi", "हिंदी में")}[self.translate]
+            text = (f"अनुवाद मोड चालू: {how[1]}। बोलिए, मैं अनुवाद करके बोलूँगी। बंद करने के लिए कहिए “अनुवाद बंद करो”।"
+                    if lang == "hi" else f"Translate mode on: {how[0]}. Speak and I'll say it in the other language. "
+                    "Say “stop translating” to finish.")
+        return Outcome("reply", "command:translate", text, text, engine="Saathi (instant)")
+
+    async def _translate_turn(self, text: str, lang: str) -> Outcome:
+        names = {"en": "English", "hi": "Hindi"}
+        try:
+            out = await asyncio.wait_for(agent.translate(text, self.translate or "auto"), timeout=20)
+        except Exception as e:  # noqa: BLE001
+            log.warning("translate failed: %s", str(e)[:200])
+            out = ""
+        if not out:
+            msg = MESSAGES["llm"][lang]
+            return Outcome("reply", "translate:error", msg, msg, engine="Gemini", args={"lang": lang})
+        to = "hi" if is_hindi(out) else "en"
+        frm = "en" if to == "hi" else ("hi" if lang == "hi" or is_hindi(text) or is_romanized_hindi(text) else "en")
+        result = {"source": text, "text": out, "from": names[frm], "to": names[to]}
+        return Outcome("reply", "translate", out, out, tool="translate", args={"lang": to}, result=result,
+                       engine=f"{settings.gemini_fallback_model or agent.model} (translate)")
+
     async def _ui_action(self, tid: int, result) -> None:
         """App-control tools (app/tools/actions.py) return a ui_action for the browser to apply."""
         if isinstance(result, dict) and isinstance(result.get("ui_action"), dict):
             await self.send({"type": "ui_action", "turn": tid, "id": None, **result["ui_action"]})
 
-    async def _local_turn(self, tid: int, cid: str, text: str, lang: str, out: Outcome, tm: TurnTimer) -> None:
+    async def _local_turn(self, tid: int, cid: str, text: str, lang: str, out: Outcome, tm: TurnTimer,
+                          remember: bool = True) -> None:
         """Speak the action layer's reply (the action already ran, or this is a question / confirmation)."""
         display, speech = out.display, out.speech
         chips = []
@@ -506,11 +586,13 @@ class Session:
         suggestions = make_followups([(c["name"], c["args"]) for c in chips if c["status"] == "ok"], lang)
         if suggestions:
             await self.send({"type": "followups", "turn": tid, "items": suggestions})
-        meta = {"lang": lang, "model": out.engine, "route": "local", "router_ms": out.model_ms,
+        route = "translate" if out.reason.startswith("translate") else "local"   # translations come from Gemini
+        meta = {"lang": lang, "model": out.engine, "route": route, "router_ms": out.model_ms,
                 "tools": chips, "citations": [], "error": None, "followups": suggestions}
 
         def save(interrupted: bool) -> dict:
-            self.conv.add_exchange(text, display)  # Gemini sees this turn in later context
+            if remember:
+                self.conv.add_exchange(text, display)  # Gemini sees this turn in later context
             return conv_store.add_message(cid, "assistant", display,
                                           meta={**meta, "latency": dict(tm.marks), "interrupted": interrupted})
 
@@ -528,7 +610,7 @@ class Session:
         tm.info["model"] = "functiongemma"
         msg = save(interrupted=False)
         await self.send({"type": "assistant_done", "turn": tid, "message_id": msg["id"], "conversation_id": cid,
-                         "timings": tm.marks, "route": "local", "router_ms": out.model_ms, "citations": []})
+                         "timings": tm.marks, "route": route, "router_ms": out.model_ms, "citations": []})
         self._finish_metrics(tid, tm)
 
     # -- misc requests ----------------------------------------------------
@@ -595,10 +677,14 @@ async def ws_endpoint(ws: WebSocket) -> None:
                 if len(raw) > settings.max_audio_s * 16000 * 4 or len(raw) % 4:
                     await s.send({"type": "error", "text": f"Audio too long (max {settings.max_audio_s} s)."})
                     continue
-                if not s.turns.hit("turn"):
+                wake, s.next_wake = s.next_wake, False
+                if wake:   # "Hey Saathi" mode: background chatter must never cut off a reply or hit the turn limit
+                    if s.busy() or not s.wake_hits.hit("wake"):
+                        continue
+                elif not s.turns.hit("turn"):
                     await s.send({"type": "error", "text": "Too many requests. Please wait a moment."})
                     continue
-                s.start_turn(audio=np.frombuffer(raw, dtype=np.float32).copy())
+                s.start_turn(audio=np.frombuffer(raw, dtype=np.float32).copy(), wake=wake)
                 continue
             if len(msg.get("text") or "") > 20_000:
                 continue
@@ -614,6 +700,12 @@ async def ws_endpoint(ws: WebSocket) -> None:
                     await s.send({"type": "error", "text": "Too many requests. Please wait a moment."})
                     continue
                 s.start_turn(text=str(data["text"]).strip()[:4000])
+            elif kind == "audio_meta":   # describes the next binary audio frame
+                s.next_wake = bool(data.get("wake"))
+            elif kind == "translate":    # the Translate button: {"target": "auto" | "en" | "hi" | null}
+                t = data.get("target")
+                s.translate = t if t in ("auto", "en", "hi") else None
+                await s.send({"type": "mode", "translate": s.translate})
             elif kind == "interrupt":
                 s.cancel()
                 s.turn += 1  # any in-flight audio for older turns is now stale

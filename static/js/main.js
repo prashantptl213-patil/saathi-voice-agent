@@ -136,6 +136,7 @@ function onMessage(m) {
       setModelBadge(m.model);
       sendSettings();
       send({ type: "bind", conversation_id: app.conversationId });
+      if (app.translate) send({ type: "translate", target: app.translate });   // a reconnect starts a fresh session
       showLoad(m.load);
       break;
     }
@@ -155,6 +156,20 @@ function onMessage(m) {
         if (m.note) caption(`<b>Didn’t catch that</b> — please try again`);
       }
       break;
+    case "wake":   // just "Hey Saathi": listen for the request
+      if (!accept(m.turn)) return;
+      wakeUp();
+      cue("start");
+      setUi("listening");
+      caption(`Yes? <b>I'm listening…</b>`);
+      break;
+    case "wake_miss":   // not addressed to Saathi: ignored, nothing saved
+      if (!player.playing && !app.generating) setUi(restState());
+      break;
+    case "mode":
+      app.translate = m.translate || null;
+      renderTranslateBar();
+      break;
     case "stt_rejected":
       if (!accept(m.turn, true)) return;
       caption(`<b>Didn’t catch that</b>${m.raw ? ` (“${escapeHtml(m.raw)}”)` : ""} — please try again`);
@@ -164,6 +179,7 @@ function onMessage(m) {
       app.generating = true;
       textPending = false;
       info(m.turn).engine = m.stt && m.stt.engine;
+      wakeUp(60000);   // a turn is under way: no wake word needed until it is over (+ a short follow-up window)
       info(m.turn).text = m.text;
       if (!m.regenerate) chat.append(chat.userMessage({ id: m.message_id, text: m.normalized, raw_text: m.text,
         meta: { lang: m.lang, stt: m.stt }, created_at: new Date().toISOString() }));
@@ -224,7 +240,7 @@ function onMessage(m) {
       app.generating = false;
       updateSend();
       if (m.model) setModelBadge(m.model);
-      if (!player.playing) setUi(restState());
+      if (!player.playing) { wakeUp(); setUi(restState()); }   // muted or text-only: the follow-up window starts now
       const entry = { turn: m.turn, timings: m.timings, engine: ti.engine, text: ti.text,
         e2e: e2e != null ? e2e + (ti.voice ? prefs.vad_silence_ms : 0) : null,
         upload: ti.upload && ti.start ? ti.upload - ti.start : 0, vadSilence: ti.voice ? prefs.vad_silence_ms : 0 };
@@ -287,20 +303,35 @@ function onAudio(f) {
 }
 
 player.onStart = () => setUi("speaking");
-player.onIdle = () => { if (!app.generating) setUi(restState()); else setUi("thinking"); };
+player.onIdle = () => { if (!app.generating) { wakeUp(); setUi(restState()); } else setUi("thinking"); };
 
 // ====================================================================== UI state
 const MIC_LABEL = {
-  idle: "Start listening", listening: "Stop listening", hearing: "Listening to you", transcribing: "Transcribing",
+  idle: "Start listening", listening: "Stop listening", waiting: "Waiting for the wake word — click to stop listening", hearing: "Listening to you", transcribing: "Transcribing",
   thinking: "Thinking", speaking: "Speaking — talk or press Esc to interrupt",
 };
 
-function restState() { return app.listening ? "listening" : "idle"; }
+// ---- wake word ("Hey Saathi"): while asleep, phrases go to the server only to check for the name (app/wake.py)
+const AWAKE_MS = 8000;      // after "Hey Saathi" or a reply, follow-ups don't need the name
+let awakeUntil = 0;
+let awakeTimer = 0;
+const wakeOn = () => prefs.wake_word && prefs.mic_mode !== "ptt";
+const asleep = () => wakeOn() && Date.now() > awakeUntil;
+const wakeName = () => $("assistantName").textContent || "Saathi";
+
+function wakeUp(ms = AWAKE_MS) {
+  if (!wakeOn()) return;
+  awakeUntil = Date.now() + ms;
+  clearTimeout(awakeTimer);
+  awakeTimer = setTimeout(() => { if (app.ui === "listening") setUi(restState()); }, ms + 50);
+}
+
+function restState() { return app.listening ? (asleep() ? "waiting" : "listening") : "idle"; }
 
 function setUi(s) {
   const prev = app.ui;
   app.ui = s;
-  if (s === "listening" && prev === "idle") cue("start");
+  if ((s === "listening" || s === "waiting") && prev === "idle") cue("start");
   // the reply being spoken gets a live "speaking" animation on its avatar
   $("msgList").querySelectorAll(".msg.speaking").forEach((m) => m.classList.remove("speaking"));
   if (s === "speaking" && turnEl[app.activeTurn]) turnEl[app.activeTurn].classList.add("speaking");
@@ -309,6 +340,7 @@ function setUi(s) {
   voice.setState(s);
   if (voice.isOpen()) pwa.keepAwake(s !== "idle");   // screen stays on while voice mode is busy
   if (s === "listening") caption(prefs.mic_mode === "ptt" ? "Hold the mic or <kbd>Space</kbd> to talk" : "Listening… just speak");
+  else if (s === "waiting") caption(`Say “<b>Hey ${escapeHtml(wakeName())}</b>” to talk`);
   else if (s === "hearing") caption("Hearing you…");
   else if (s === "transcribing") caption("Transcribing…");
   else if (s === "idle" && !$("caption").innerHTML.includes("catch")) caption("");
@@ -389,8 +421,26 @@ function chatMenuItems() {
   const c = app.conversationId ? sidebar.get(app.conversationId) : null;
   const items = [{ label: "New chat", icon: "plus", run: newChat }];
   if (c) items.push("sep", ...sidebar.chatMenu(c));
-  items.push("sep", { label: "Keyboard shortcuts", icon: "keyboard", run: showShortcuts });
+  items.push("sep", app.translate
+    ? { label: "Exit translate mode", icon: "x", run: () => setTranslate(null) }
+    : { label: "Translate mode (Hindi ⇄ English)", icon: "wave", run: () => setTranslate("auto") });
+  items.push({ label: "Keyboard shortcuts", icon: "keyboard", run: showShortcuts });
   return items;
+}
+
+// ---- translate mode: every message is said back in the other language (Gemini translates, app/main.py)
+const TRANSLATE_LABEL = { auto: "Hindi ⇄ English", en: "Into English", hi: "Into Hindi" };
+
+function setTranslate(target) {
+  if (!send({ type: "translate", target })) { toast("Not connected to the server", { type: "error" }); return; }
+  toast(target ? `Translate mode: ${TRANSLATE_LABEL[target]}` : "Translate mode off", { type: "ok", timeout: 1800 });
+}
+
+function renderTranslateBar() {
+  const on = !!app.translate;
+  $("translateBar").hidden = !on;
+  if (on) $("translateTarget").value = app.translate;
+  $("input").placeholder = on ? "Type or say something to translate…" : `Message ${wakeName()}…`;
 }
 
 async function renameChat(c) {
@@ -429,7 +479,7 @@ on("speech-start", () => {
     if (echoGuardActive()) { pendingBarge = { n: 0 }; return; }  // confirm in vad-prob
     interrupt();
   }
-  setUi("hearing");
+  if (!asleep()) setUi("hearing");   // waiting for "Hey Saathi": background talk doesn't light up the UI
 });
 
 on("vad-prob", (p) => {
@@ -458,6 +508,12 @@ function sendAudio(audio) {
   if (!ws || ws.readyState !== 1) { toast("Not connected to the server", { type: "error" }); setUi(restState()); return; }
   pendingStart = performance.now();
   pendingVoice = true;
+  if (asleep() && !player.playing && !app.generating) {
+    send({ type: "audio_meta", wake: true });   // only answer if it starts (or ends) with "Hey Saathi"
+    ws.send(audio.slice().buffer);
+    setUi(restState());
+    return;
+  }
   ws.send(audio.slice().buffer); // Float32 PCM @ 16 kHz
   setUi("transcribing");
 }
@@ -828,6 +884,8 @@ function wire() {
     msg.classList.toggle("show-actions", on);
   });
   $("chatMenuBtn").addEventListener("click", (e) => { e.stopPropagation(); menu($("chatMenuBtn"), chatMenuItems()); });
+  $("translateTarget").addEventListener("change", (e) => setTranslate(e.target.value));
+  $("translateExit").addEventListener("click", () => setTranslate(null));
   $("chatTitle").addEventListener("dblclick", () => { const c = sidebar.get(app.conversationId); if (c) renameChat(c); });
   $("shortcutsLink").addEventListener("click", showShortcuts);
   $("shortcutsClose").addEventListener("click", () => $("shortcutsDialog").close());
@@ -942,6 +1000,11 @@ function wire() {
     if (key === "theme") applyTheme();
     if (key === "mute") setMute(prefs.mute);
     if (key === "lang_mode") $("langMode").value = prefs.lang_mode;
+    if (key === "wake_word") {
+      awakeUntil = 0;
+      if (["listening", "waiting"].includes(app.ui)) setUi(restState());
+      if (prefs.wake_word && !app.listening && prefs.mic_mode !== "ptt") toast("Turn on the mic, then say “Hey " + wakeName() + "”", { type: "info" });
+    }
     pushSettings();
   });
   on("data-cleared", () => { newChat(); sidebar.refresh(); drawer.refreshPersonal(); drawer.refreshDocs(); });

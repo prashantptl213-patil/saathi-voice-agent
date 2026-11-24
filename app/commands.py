@@ -9,6 +9,7 @@ Quick controls (not saved in the chat):
 Turns (saved like any other reply):
     "5 minute ka timer lagao", "set a timer for 1 hour 30 minutes"
     "good morning", "brief me", "aaj ka plan"  -> the morning brief
+    "translate mode", "translate to English", "stop translating", "anuvad band karo"  -> translate mode on / off
 Only short, whole requests match: "stop the music and tell me a joke" is not a command.
 """
 from __future__ import annotations
@@ -59,6 +60,16 @@ BRIEF = _whole(r"(good morning|morning|gm|hello good morning|subh prabhat|suprab
                r"(daily |morning )?brief(ing)?|what'?s my day( like)?|how does my day look|aaj ka (plan|brief|din)|"
                r"aaj kya (hai|plan hai)|aaj ka plan batao|आज का प्लान|आज क्या है")
 
+_LANG = r"(?:english|hindi|angrezi|इंग्लिश|अंग्रेज़ी|अंग्रेजी|हिंदी|हिन्दी)"
+TRANSLATE_ON = _whole(r"(start |turn on |switch on |open )?(the )?(translate|translation|translator|interpreter|anuvad) "
+                      r"mode( on)?|(be my |act as (an? |my )?)(translator|interpreter)|"
+                      rf"translate (everything |what i say )?(in)?to {_LANG}|translate|"
+                      rf"{_LANG} (me|mein|में) (translate|anuvad|अनुवाद) karo|"
+                      r"(translate|anuvad) (mode )?(chalu|shuru|on) karo|अनुवाद (मोड )?(चालू|शुरू) करो|ट्रांसलेट मोड( चालू करो)?")
+TRANSLATE_OFF = _whole(r"(stop|end|exit|quit|close|cancel|turn off|switch off) (the )?(translat(e|ing|ion|or)|interpret(er|ing)|"
+                       r"anuvad)( mode)?|(translate|translation|translator|interpreter|anuvad) mode off|"
+                       r"stop translating|(translate|anuvad) (mode )?band karo|अनुवाद (मोड )?बंद करो|ट्रांसलेट मोड बंद( करो)?")
+
 _NUM = {"a": 1, "an": 1, "one": 1, "ek": 1, "two": 2, "do": 2, "three": 3, "teen": 3, "four": 4, "char": 4, "chaar": 4,
         "five": 5, "paanch": 5, "panch": 5, "six": 6, "chhe": 6, "seven": 7, "saat": 7, "eight": 8, "aath": 8,
         "nine": 9, "nau": 9, "ten": 10, "das": 10, "fifteen": 15, "pandrah": 15, "twenty": 20, "bees": 20,
@@ -102,6 +113,12 @@ def match(text: str) -> Command | None:
             return Command("timer", {"seconds": secs, "label": label}, quick=False)
     if BRIEF.match(t):
         return Command("brief", quick=False)
+    if TRANSLATE_OFF.match(t):
+        return Command("translate", {"target": None}, quick=False)
+    if TRANSLATE_ON.match(t):
+        target = "en" if re.search(r"english|angrezi|इंग्लिश|अंग्रेज", t) else \
+            "hi" if re.search(r"hindi|हिंदी|हिन्दी", t) else "auto"
+        return Command("translate", {"target": target}, quick=False)
     return None
 
 

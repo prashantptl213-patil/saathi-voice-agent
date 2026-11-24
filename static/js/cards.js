@@ -169,7 +169,14 @@ function memory(c) {
       h("button", { type: "button", class: "btn small", text: "Manage memory", onclick: () => emit("open-page", "settings") })));
 }
 
-const RENDER = { weather, cricket, reminder, note, list, timer, brief, memory };
+// ---- translate mode: what was said (the reply itself is the translation) ----
+function translate(c) {
+  return h("div", { class: "card translate-card" },
+    h("small", { class: "tr-dir", text: `🌐 ${c.from} → ${c.to}` }),
+    h("p", { class: "tr-src", text: c.source }));
+}
+
+const RENDER = { weather, cricket, reminder, note, list, timer, brief, memory, translate };
 
 export function renderCard(card) {
   const fn = card && RENDER[card.kind];

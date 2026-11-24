@@ -10,7 +10,7 @@ let micLevel = 0;
 let lastFocus = null;
 
 const STATE_TEXT = {
-  idle: "Tap the mic to talk", listening: "Listening…", hearing: "Hearing you…",
+  idle: "Tap the mic to talk", listening: "Listening…", waiting: "Say “Hey Saathi”", hearing: "Hearing you…",
   transcribing: "Transcribing…", thinking: "Thinking…", speaking: "Speaking — talk to interrupt",
 };
 
@@ -33,7 +33,7 @@ export function closeVoice() {
 }
 
 export function setState(state) {
-  $("orb").dataset.state = state === "hearing" || state === "listening" ? "listening" : state;
+  $("orb").dataset.state = state === "hearing" || state === "listening" ? "listening" : state === "waiting" ? "idle" : state;
   $("voState").textContent = STATE_TEXT[state] || state;
   $("voStop").hidden = state !== "speaking" && state !== "thinking";
 }

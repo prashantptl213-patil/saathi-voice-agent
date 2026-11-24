@@ -107,5 +107,11 @@ data/               runtime data, not in git except data/docs/about-me.md
   questions, sent while the reply is spoken), `assistant_done`, `reminder`, `error`, …) and binary audio frames.
   `GET /api/cricket?q=` refreshes a cricket card. `command` carries an instant voice control (`app/commands.py`:
   stop, repeat, volume, speed, cancel timers) that the browser applies; nothing is saved for it.
+- **Wake word** (`app/wake.py`): `{"type": "audio_meta", "wake": true}` before a binary frame means "only if it
+  is addressed to Saathi". The server answers `wake_miss` (dropped), `wake` (just the name: the browser listens
+  for the request) or runs the turn without the name. Wake-gated frames never interrupt a running turn.
+- **Translate mode**: `{"type": "translate", "target": "auto" | "en" | "hi" | null}` (or the voice command)
+  sets it for the session; the server confirms with `mode`. Each turn is then translated (`agent.translate`) and
+  spoken, with a `translate` card; it isn't added to Gemini's chat context.
 - **Audio frame**: a 16-byte header `<IIIBBH` (turn, seq, sample rate, kind, flags, reserved) followed by int16 PCM.
   The kinds are 0 reply, 1 filler, 2 reminder, 3 voice preview. See `app/protocol.py`.

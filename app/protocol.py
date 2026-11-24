@@ -115,6 +115,8 @@ def summarize_tool(name: str, args: dict, result) -> dict:
             out["summary"] = result.get("note") or f"{len(rs)} passages"
         elif name in ("add_reminder",):
             out["summary"] = f"#{result.get('id')} at {result.get('due')}"
+        elif name == "translate":
+            out["summary"] = f"{result.get('from')} → {result.get('to')}"
         elif name in ("add_note",):
             out["summary"] = f"note #{result.get('id')} saved"
         elif name in ("list_notes", "list_reminders"):

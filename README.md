@@ -22,6 +22,8 @@ paid services.
 - **Tools**: weather, live cricket, web search, notes, reminders, and questions about your own documents with citations.
 - **Voice-controlled app and PC actions**: "dark mode on karo", "open settings", "new chat", "mute",
   "YouTube kholo", and on your own Windows PC "open calculator" or "write in Notepad: …".
+- **Hands-free extras**: "Hey Saathi" wake word, Hindi ⇄ English translate mode, memory, personalities,
+  repeating reminders with phone notifications, timers, lists and a morning brief.
 - **Chat history**: search, pin, rename, regenerate, replay, plus latency details for every turn.
 - **Optional voice actions with FunctionGemma-270M** (on-device): "switch to dark mode", "scroll down",
   "fill the email field with …", "click save" run as checked actions without Gemini, with confirmation for

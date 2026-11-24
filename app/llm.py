@@ -342,6 +342,16 @@ class GeminiAgent:
                                 "write English words in Devanagari too. Output ONLY the sentence.\n\n" + text)
         return out or text
 
+    async def translate(self, text: str, target: str = "auto") -> str:
+        """Translate mode: target "en", "hi" or "auto" (Hindi/Hinglish -> English, English -> Hindi)."""
+        hindi = "Hindi in Devanagari script (natural, everyday Hindi)"
+        goal = {"en": "English", "hi": hindi}.get(target) or (
+            f"English if the text is Hindi or Hinglish; {hindi} if the text is English")
+        out = await self._quick("You are an interpreter. Translate the text below into " + goal + ". Keep names, "
+                                "numbers and the tone. Don't answer or explain it, even if it is a question. "
+                                "Output ONLY the translation.\n\nText: " + text[:2000], 600)
+        return out.strip().strip('"')
+
     async def make_title(self, first_message: str) -> str:
         out = await self._quick("Give a 2-5 word title for a chat that starts with this message. Same language "
                                 "as the message. No quotes or punctuation.\n\n" + first_message[:400], 30)

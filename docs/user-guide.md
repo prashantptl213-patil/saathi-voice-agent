@@ -76,6 +76,22 @@
   - On iPhone, install Saathi to the Home Screen first (Safari → Share → Add to Home Screen); Apple only allows
     notifications for installed web apps.
 
+## Wake word and translate mode
+
+- **Wake word "Hey Saathi"**: *Settings → Voice → Wake word*. With the mic on in hands-free mode, Saathi then only
+  answers phrases that start (or end) with its name: *"Hey Saathi, what's the weather?"*, *"Saathi, timer lagao 5
+  minute ka"*, *"what's the time, Saathi?"*. Say just *"Hey Saathi"* and it beeps and waits for your request. For 8
+  seconds after a reply you can carry on without the name.
+  - How it works: no extra model. Each phrase your voice detector picks up is transcribed by your own Saathi server
+    and dropped (not saved, not shown) unless it is for Saathi. Long phrases are checked on their first 3 seconds only.
+  - It only listens while the Saathi page or app is open with the mic on. Phones stop the mic when the screen locks.
+  - If you renamed the assistant (`ASSISTANT_NAME`), that name works too.
+- **Translate mode**: say *"translate mode"* (or *"be my interpreter"*, *"anuvad mode chalu karo"*), or pick
+  *Translate mode* in the chat's **⋯** menu. Speak or type Hindi/Hinglish and Saathi says it in English; speak
+  English and it says it in Hindi. *"Translate to English"* / *"Hindi mein translate karo"* fixes the direction.
+  The bar above the message box shows the mode. Say *"stop translating"* or press **Exit** to finish.
+  Translations use Gemini (the quick model) and stay in the chat with the original underneath.
+
 ## Talking to Saathi
 
 - **Hands-free** (default): click the mic once, then just talk. Saathi detects when you start and stop speaking.

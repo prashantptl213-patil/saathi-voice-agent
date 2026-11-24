@@ -925,3 +925,17 @@ input[type=range], .check input { accent-color: var(--accent); }
 #reminderForm .form-row { flex-wrap: wrap; }
 #reminderForm .form-row input[type=datetime-local] { flex: 1 1 100%; }
 #reminderForm .form-row select { flex: 1; }
+
+/* ---- phase 4: wake word + translate mode ---- */
+.mic[data-state="waiting"] { --c: var(--teal); }
+.mic[data-state="waiting"]::before { border-color: color-mix(in srgb, var(--teal) 28%, transparent); border-style: dashed; }
+.translate-bar { max-width: var(--content-w); margin: 0 auto 8px; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px;
+  border-radius: 999px; background: color-mix(in srgb, var(--teal) 12%, var(--surface)); border: 1px solid color-mix(in srgb, var(--teal) 35%, var(--line));
+  font-size: 13.5px; }
+.translate-bar[hidden] { display: none; }
+.translate-bar b { font-weight: 600; }
+.translate-bar select { margin-left: auto; min-width: 0; padding: 4px 8px; border-radius: 10px; }
+.translate-card { padding: 10px 14px; }
+.translate-card .tr-dir { color: var(--muted); font-size: 12px; letter-spacing: .02em; }
+.translate-card .tr-src { margin: 4px 0 0; color: var(--text-2); font-style: italic; }
+@media (max-width: 480px) { .translate-bar { gap: 6px; padding-left: 10px; } .translate-bar b { display: none; } }

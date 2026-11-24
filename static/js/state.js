@@ -17,8 +17,9 @@ export const DEFAULTS = {
   sidebar_collapsed: false,
   persona: "friendly",        // friendly | professional | funny | didi | teacher (app/llm.py PERSONAS)
   memory: true,               // use remembered facts in replies
-  sound_cues: true,
-  volume: 1,                  // reply volume (voice: "louder" / "awaaz kam karo")           // soft tones: listening, got it, tool done, reminder
+  sound_cues: true,           // soft tones: listening, got it, tool done, reminder
+  wake_word: false,           // hands-free only answers after "Hey Saathi" (app/wake.py)
+  volume: 1,                  // reply volume (voice: "louder" / "awaaz kam karo")
   font_size: "medium",         // small | medium | large (voice: "make the text bigger")
 };
 
@@ -45,6 +46,7 @@ export const app = {
   listening: false,    // mic is on (hands-free) / ptt armed
   config: null,
   headphones: false,
+  translate: null,     // translate mode target: "auto" | "en" | "hi", null = off (server-side session state)
 };
 
 const bus = new EventTarget();

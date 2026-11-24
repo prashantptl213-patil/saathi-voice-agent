@@ -73,6 +73,9 @@ def make_card(name: str, args: dict, result: Any) -> dict | None:
         if name == "set_timer" and result.get("seconds"):
             return {"kind": "timer", "seconds": result["seconds"], "label": result.get("label", ""),
                     "started": datetime.now().astimezone().isoformat(timespec="seconds")}
+        if name == "translate" and result.get("text"):
+            return {"kind": "translate", "source": result.get("source", ""), "text": result["text"],
+                    "from": result.get("from", ""), "to": result.get("to", "")}
         if name == "get_daily_brief":
             return {"kind": "brief", "weather": result.get("weather"), "reminders": result.get("reminders") or [],
                     "lists": result.get("lists") or [], "note": result.get("latest_note")}
