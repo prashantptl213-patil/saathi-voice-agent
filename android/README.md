@@ -18,7 +18,7 @@ You need Android Studio (or the Android SDK command-line tools) and JDK 17+.
 2. **Build → Build APK(s)**. The APK lands in `app/build/outputs/apk/debug/`.
 3. Copy it to the phone and install it (allow installs from that source when Android asks).
 
-From a terminal with the SDK installed: `.gradlew.bat assembleDebug` (Windows) or `./gradlew assembleDebug`.
+From a terminal with the SDK installed: `.\gradlew.bat assembleDebug` (Windows) or `./gradlew assembleDebug`.
 
 ## Connect it to your server
 
