@@ -6,8 +6,8 @@
   <title>Saathi</title>
   <meta name="description" content="Saathi: a voice assistant for English, Hindi and Hinglish." />
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0e0c13" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Saathi" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -28,8 +28,12 @@
   <div class="app" id="app">
     <!-- ============ left sidebar: conversations ============ -->
     <aside class="sidebar" id="sidebar" aria-label="Conversations">
+      <div class="brand">
+        <img src="/static/icons/logo.svg" alt="" width="34" height="34" />
+        <div class="brand-text"><b>Saathi</b><small>Voice assistant · EN · हिंदी</small></div>
+      </div>
       <div class="sb-top">
-        <button class="btn btn-new" id="newChat" type="button"><svg class="i"><use href="#i-plus"/></svg>New chat</button>
+        <button class="btn btn-new primary" id="newChat" type="button"><svg class="i"><use href="#i-plus"/></svg>New chat</button>
         <button class="icon-btn" id="sbCollapse" type="button" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="i"><use href="#i-sidebar"/></svg></button>
       </div>
       <div class="sb-search"><input id="convSearch" type="search" placeholder="Search chats" aria-label="Search conversations" autocomplete="off" /></div>
@@ -67,9 +71,10 @@
 
       <section class="messages" id="messages" aria-label="Conversation">
         <div class="empty" id="empty">
-          <div class="avatar" aria-hidden="true">S</div>
+          <div class="hero-mark" aria-hidden="true"><img src="/static/icons/logo.svg" alt="" width="72" height="72" /></div>
           <h2 id="greeting">Namaste!</h2>
           <p>Talk or type in English, Hindi or Hinglish. I can check weather, cricket, the web, your notes and documents.</p>
+          <div class="hero-pill"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>Tap the mic and just talk</div>
           <div class="suggest" id="suggest"></div>
         </div>
         <div class="msg-inner" id="msgInner">

@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Saathi">
-  <!-- Saathi logo: a speech bubble holding a sound wave. Replace this file and run scripts/make_icons.py --source -->
+  <!-- Saathi logo: a speech bubble holding a sound wave. To change it, replace this file and run scripts/make_icons.py (see its source option). -->
   <rect width="512" height="512" rx="112" fill="rgb(15, 17, 21)"/>
   <g fill="rgb(240, 149, 79)">
     <rect x="104" y="124" width="304" height="224" rx="76"/>

@@ -14,12 +14,12 @@ import { ask, closeMenu, menu } from "./ui.js";
 import * as voice from "./voice.js";
 
 const SUGGESTIONS = [
-  ["Kal Bangalore ka mausam?", "Weather · Hinglish"],
-  ["Live India score", "Cricket"],
-  ["Remind me in 10 min to drink water", "Reminder"],
-  ["Search my documents for rent", "Your documents"],
-  ["आज की बड़ी खबरें क्या हैं?", "News · हिंदी"],
-  ["Ek note save karo: doodh lana hai", "Notes · Hinglish"],
+  ["Kal Bangalore ka mausam?", "Weather · Hinglish", "🌦", "sky"],
+  ["Live India score", "Cricket", "🏏", "grass"],
+  ["Remind me in 10 min to drink water", "Reminder", "⏰", "sun"],
+  ["Search my documents for rent", "Your documents", "📄", "ink"],
+  ["आज की बड़ी खबरें क्या हैं?", "News · हिंदी", "📰", "rose"],
+  ["Ek note save karo: doodh lana hai", "Notes · Hinglish", "📝", "leaf"],
 ];
 const micBtn = $("micBtn"), input = $("input"), sendBtn = $("sendBtn");
 
@@ -702,7 +702,11 @@ function greet() {
 function wire() {
   // suggestions
   const sug = $("suggest");
-  for (const [text, sub] of SUGGESTIONS) sug.append(h("button", { type: "button", onclick: () => sendText(text) }, text, h("span", { text: sub })));
+  for (const [text, sub, emoji, tone] of SUGGESTIONS) {
+    sug.append(h("button", { type: "button", class: `sg tone-${tone}`, onclick: () => sendText(text) },
+      h("i", { class: "sg-ico", "aria-hidden": "true", text: emoji }),
+      h("span", { class: "sg-text" }, h("b", { text }), h("small", { text: sub }))));
+  }
 
   // composer
   input.addEventListener("input", () => { autogrow(); updateSend(); });
