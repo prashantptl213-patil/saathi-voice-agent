@@ -1,7 +1,7 @@
 """Pre-download / prepare every open-source model so the first conversation is fast.
 
-    python scripts/download_models.py            # models for the engines in .env
-    python scripts/download_models.py --all      # also the Kokoro fallback
+    python scripts/setup/download_models.py            # models for the engines in .env
+    python scripts/setup/download_models.py --all      # also the Kokoro fallback
 
 Sizes (approx.): Parakeet int8 650 MB · Supertonic-3 400 MB · Whisper-Hinglish-Swift 290 MB
 (+ 280 MB CTranslate2 copy) · multilingual-e5-small 470 MB · Kokoro 330 MB (fallback).
@@ -11,7 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from backend.core.config import settings  # noqa: E402
 

@@ -1,6 +1,6 @@
 """Sanity checks: Python, CPU/RAM, espeak-ng, Gemini key + which models it can use, tools.
 
-    python scripts/check_system.py
+    python scripts/setup/check_system.py
 """
 import asyncio
 import os
@@ -9,7 +9,7 @@ import shutil
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from backend.core.config import settings  # noqa: E402
 
 ok = lambda m: print(f"  [OK]   {m}")  # noqa: E731
@@ -47,9 +47,9 @@ for mod in ("onnx_asr", "faster_whisper", "ctranslate2", "supertonic", "onnxrunt
         bad(f"import {mod}: {e}")
 
 (ok if (settings.hinglish_ct2_dir / "model.bin").exists() else warn)(
-    f"Whisper-Hinglish CTranslate2 model {'present' if (settings.hinglish_ct2_dir / 'model.bin').exists() else 'missing - run scripts/download_models.py'}")
+    f"Whisper-Hinglish CTranslate2 model {'present' if (settings.hinglish_ct2_dir / 'model.bin').exists() else 'missing - run scripts/setup/download_models.py'}")
 (ok if (settings.supertonic_dir / "onnx").exists() else warn)(
-    f"Supertonic-3 {'present' if (settings.supertonic_dir / 'onnx').exists() else 'missing - run scripts/download_models.py'}")
+    f"Supertonic-3 {'present' if (settings.supertonic_dir / 'onnx').exists() else 'missing - run scripts/setup/download_models.py'}")
 print(f"  [INFO] STT_ENGINE={settings.stt_engine}  TTS_ENGINE={settings.tts_engine}  CPU_THREADS={settings.cpu_threads}")
 
 print("Gemini")

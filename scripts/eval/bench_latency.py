@@ -1,11 +1,11 @@
-"""Latency benchmark: run tests/audio/*.wav through STT -> Gemini -> chunker -> TTS, the same way
+"""Latency benchmark: run a mixed set of tests/eval/audio clips through STT -> Gemini -> chunker -> TTS, the same way
 the server does (LLM streaming and TTS overlap), and print p50/p90 per stage.
 
-    python scripts/bench_latency.py                     # all WAVs in tests/audio, 2 runs each
-    python scripts/bench_latency.py --runs 5
-    python scripts/bench_latency.py --glob "chat*.wav"   # only the no-tool chit-chat turns
-    python scripts/bench_latency.py --no-llm            # STT + TTS only (no Gemini quota used)
-    python scripts/bench_latency.py --stt-engine hinglish --tts-engine kokoro   # the old stack
+    python scripts/eval/bench_latency.py                     # a mixed set of 12 clips, 2 runs each
+    python scripts/eval/bench_latency.py --runs 5
+    python scripts/eval/bench_latency.py --glob "chat*.wav"   # only the no-tool chit-chat turns
+    python scripts/eval/bench_latency.py --no-llm            # STT + TTS only (no Gemini quota used)
+    python scripts/eval/bench_latency.py --stt-engine hinglish --tts-engine kokoro   # the old stack
 
 Stages are milliseconds since the audio was received (what the server logs per turn):
   stt_done, llm_first_token, first_sentence_ready, first_tts_done (~ first audio sent), turn_done.
@@ -21,11 +21,15 @@ import tempfile
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ["DB_PATH"] = str(Path(tempfile.mkdtemp()) / "bench.db")  # before importing app
 
+
+# tool turns from the eval set + chit-chat without tools
+BENCH_SET = ["en01", "en02", "en05", "hi01", "hi06", "hg01", "hg03", "hg05",
+             "chat1_en", "chat2_en", "chat3_hi", "chat4_hi"]
 
 def pct(vals: list[float], q: float) -> float:
     vals = sorted(vals)
@@ -94,7 +98,7 @@ async def main() -> None:
     ap.add_argument("--first-max-words", type=int, default=8)
     ap.add_argument("--delay", type=float, default=0.0, help="seconds between LLM turns (free-tier RPM)")
     ap.add_argument("--label", default="")
-    ap.add_argument("--glob", default="*.wav", help="which files in tests/audio, e.g. 'chat*.wav' for no-tool turns")
+    ap.add_argument("--glob", default="", help="which files in tests/eval/audio, e.g. 'chat*.wav' for no-tool turns")
     args = ap.parse_args()
     if args.stt_engine:
         os.environ["STT_ENGINE"] = args.stt_engine
@@ -109,9 +113,11 @@ async def main() -> None:
     from backend.voice.stt import STT
     from backend.voice.tts import TTS
 
-    wavs = sorted((ROOT / "tests/audio").glob(args.glob))
+    audio = ROOT / "tests/eval/audio"
+    wavs = sorted(audio.glob(args.glob)) if args.glob else [audio / f"{n}.wav" for n in BENCH_SET]
+    wavs = [w for w in wavs if w.exists()]
     if not wavs:
-        sys.exit("No WAVs in tests/audio - run: python scripts/make_eval_audio.py")
+        sys.exit("No WAVs in tests/eval/audio - run: python scripts/eval/make_eval_audio.py")
     stt, tts = STT(args.stt_engine), TTS()
     t = time.time()
     stt.load()

@@ -1,4 +1,4 @@
-"""Scoring helpers for scripts/eval_stt.py (WER/CER with Hinglish-aware normalization)."""
+"""Scoring helpers for scripts/eval/eval_stt.py (WER/CER with Hinglish-aware normalization)."""
 from __future__ import annotations
 
 import re

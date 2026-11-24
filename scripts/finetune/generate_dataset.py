@@ -2,7 +2,7 @@
 
 Each row uses the format of Google's official fine-tuning guide (gemma.ai/models/functiongemma/fine-tuning):
     {"messages": [developer, user, assistant(tool_calls) ...], "tools": [declarations], "meta": {...}}
-"meta" (action, kind, the plain utterance) is for scripts/eval_actions.py; drop it before training.
+"meta" (action, kind, the plain utterance) is for scripts/eval/eval_actions.py; drop it before training.
 
 What's generated, for every action in app/actions/registry.py:
   * >= --per-action varied utterances: templates x slot values, casual phrasing, filler words, ASR-style errors
@@ -14,8 +14,8 @@ What's generated, for every action in app/actions/registry.py:
 
 The user turn ends with "(Now: <day date time>)" exactly like app/actions/engine.py builds it at run time.
 
-    python scripts/generate_dataset.py                      # -> data/finetune/train.jsonl + test.jsonl
-    python scripts/generate_dataset.py --per-action 60 --test-ratio 0.15 --seed 1 --out data/finetune
+    python scripts/finetune/generate_dataset.py                      # -> data/finetune/train.jsonl + test.jsonl
+    python scripts/finetune/generate_dataset.py --per-action 60 --test-ratio 0.15 --seed 1 --out data/finetune
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from backend.actions import registry as reg  # noqa: E402
 from backend.actions.engine import DEV_PROMPT  # noqa: E402

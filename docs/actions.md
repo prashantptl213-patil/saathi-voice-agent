@@ -22,7 +22,7 @@ transcript ─► waiting for yes/no? ─► answering our question? ─► pre-
 | Engine (prompt, pre-check, decide) and per-session layer (gate, executor, replies) | `app/actions/engine.py`, `app/actions/layer.py` |
 | Reply templates (English and Hindi) | `app/actions/replies.py` |
 | Web executor and element lookup | `static/js/actions/executor.js`, `static/js/actions/lookup.js` |
-| Training data and evaluation | `scripts/generate_dataset.py`, `scripts/eval_actions.py` |
+| Training data and evaluation | `scripts/finetune/generate_dataset.py`, `scripts/eval/eval_actions.py` |
 
 ## The actions
 
@@ -109,14 +109,14 @@ conversions exist.
 2. **Handler** (`static/js/actions/executor.js`): add one function to `HANDLERS` that returns
    `{status: "ok"}` (or `not_found` / `ambiguous` / `error`), and call `remember(name, revert)` if it can be undone.
 3. Optional: a reply template in `app/actions/replies.py` (`WEB` dict), a meaning check in
-   `app/actions/validator.py` (`UI_CHECKS`), and templates in `scripts/generate_dataset.py` so the fine-tuned
+   `app/actions/validator.py` (`UI_CHECKS`), and templates in `scripts/finetune/generate_dataset.py` so the fine-tuned
    model learns it. `tests/test_dataset.py` fails until the new action has training examples.
 
 A server-side action instead uses `executor=SERVER` and a Python tool in `app/tools/`.
 
 ## Accuracy without fine-tuning
 
-Base model (ONNX q4) on the 273 held-out commands from `scripts/generate_dataset.py` (English, Hinglish, filler
+Base model (ONNX q4) on the 273 held-out commands from `scripts/finetune/generate_dataset.py` (English, Hinglish, filler
 words and speech-recognition errors), all 44 actions offered, on a 4-core laptop:
 
 | Measure | Base model |
@@ -143,7 +143,7 @@ Actions accuracy going from 58% (base) to 85% (fine-tuned). Follow the official 
 
 What's specific to this project:
 
-1. **Make the data:** `python scripts/generate_dataset.py` writes `data/finetune/train.jsonl` and `test.jsonl`
+1. **Make the data:** `python scripts/finetune/generate_dataset.py` writes `data/finetune/train.jsonl` and `test.jsonl`
    (ignored by git). Rows have the guide's `messages` (developer / user / assistant `tool_calls`) and `tools`
    fields; the user turn ends with the same `(Now: …)` line the app adds at run time.
 2. **Load it in the guide's notebook** in place of its example dataset, and drop the extra `meta` column:
@@ -153,6 +153,6 @@ What's specific to this project:
    regenerate the data). If the GPU runs out of memory, lower `per_device_train_batch_size`.
 4. **Use the result:** save it as the guide shows, copy the folder to this PC, and run with
    `ACTIONS_BACKEND=transformers` and `ACTIONS_MODEL=<folder>`.
-5. **Compare** with `python scripts/eval_actions.py --backend transformers --model <folder>` against the base
+5. **Compare** with `python scripts/eval/eval_actions.py --backend transformers --model <folder>` against the base
    model's numbers above. Turn `ENABLE_FUNCTION_ACTIONS` on for everyday use only when the fine-tuned model is
    clearly better and `wrong_calls_passing_checks` is 0 or close to it.

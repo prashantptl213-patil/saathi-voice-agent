@@ -109,7 +109,7 @@ class ActionEngine:
 
     def prompt(self, text: str) -> str:
         # the local time follows the user's words so relative times ("in 10 minutes", "kal subah") can be
-        # resolved; the training data (scripts/generate_dataset.py) uses the same format
+        # resolved; the training data (scripts/finetune/generate_dataset.py) uses the same format
         now = datetime.now(ZoneInfo(settings.timezone)).strftime("%A %Y-%m-%d %H:%M")
         messages = [{"role": "developer", "content": DEV_PROMPT}, {"role": "user", "content": f"{text}\n(Now: {now})"}]
         return self.client.tokenizer.apply_chat_template(messages, tools=self.declarations(),

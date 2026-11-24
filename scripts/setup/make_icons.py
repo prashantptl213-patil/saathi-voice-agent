@@ -1,7 +1,7 @@
 """Generate every PWA / Android icon from one design.
 
-    python scripts/make_icons.py                       # built-in Saathi logo (also writes static/icons/logo.svg)
-    python scripts/make_icons.py --source my-logo.png  # your own square PNG (>= 512 px), transparent background ok
+    python scripts/setup/make_icons.py                       # built-in Saathi logo (also writes frontend/icons/logo.svg)
+    python scripts/setup/make_icons.py --source my-logo.png  # your own square PNG (>= 512 px), transparent background ok
 
 Outputs to static/icons/:
     icon-{48,72,96,128,192,256,384,512}.png   "any" purpose: rounded square
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "frontend" / "icons"
 
 BG = (15, 17, 21)          # --bg (dark theme)
@@ -40,7 +40,7 @@ def svg() -> str:
     x0, y0, x1, y1 = BUBBLE
     tail = " ".join(f"{x},{y}" for x, y in TAIL)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Saathi">
-  <!-- Saathi logo: a speech bubble holding a sound wave. Replace this file and run scripts/make_icons.py --source -->
+  <!-- Saathi logo: a speech bubble holding a sound wave. Replace this file and run scripts/setup/make_icons.py --source -->
   <rect width="512" height="512" rx="112" fill="rgb{BG}"/>
   <g fill="rgb{ACCENT}">
     <rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}" rx="{BUBBLE_R}"/>

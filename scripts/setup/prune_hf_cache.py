@@ -1,6 +1,6 @@
 """Delete Hugging Face cache blobs that no snapshot links to (used by the Dockerfile to slim the image).
 
-    python scripts/prune_hf_cache.py /models/hf/hub
+    python scripts/setup/prune_hf_cache.py /models/hf/hub
 """
 import os
 import sys

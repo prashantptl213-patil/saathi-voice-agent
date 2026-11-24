@@ -1,12 +1,12 @@
-"""Evaluate FunctionGemma on held-out voice commands (made by scripts/generate_dataset.py).
+"""Evaluate FunctionGemma on held-out voice commands (made by scripts/finetune/generate_dataset.py).
 
 Reports per-action tool accuracy, argument accuracy, invalid-output rate, how often it took a real action when
 it should have escalated, how many wrong calls would still pass the schema + "did they say it" checks, and
 latency p50/p90. Run it on the base model and on your fine-tuned model to compare:
 
-    python scripts/eval_actions.py --data data/finetune/test.jsonl                       # base model (ONNX)
-    python scripts/eval_actions.py --backend transformers --model path/to/your-checkpoint
-    python scripts/eval_actions.py --limit 100 --json data/finetune/report-base.json
+    python scripts/eval/eval_actions.py --data data/finetune/test.jsonl                       # base model (ONNX)
+    python scripts/eval/eval_actions.py --backend transformers --model path/to/your-checkpoint
+    python scripts/eval/eval_actions.py --limit 100 --json data/finetune/report-base.json
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 
 def norm(v):

@@ -1,6 +1,6 @@
 """Download the browser voice-detector files (Silero VAD + onnxruntime-web) into static/vendor/.
 
-    python scripts/fetch_vendor.py          # ~13.7 MB, once (the Dockerfile runs it at build time)
+    python scripts/setup/fetch_vendor.py          # ~13.7 MB, once (the Dockerfile runs it at build time)
 
 The app then serves them from its own origin instead of the jsdelivr CDN: one less network dependency on mobile,
 and the service worker can cache them. Every file is checked against the SHA-256 that jsdelivr publishes.
@@ -16,7 +16,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "frontend" / "vendor"
 
 # Keep these versions in sync with the CDN URLs in static/index.html and static/js/mic.js.

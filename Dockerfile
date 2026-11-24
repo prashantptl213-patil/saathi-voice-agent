@@ -28,21 +28,21 @@ ENV HF_HOME=/models/hf MODELS_DIR=/models \
     DOCS_DIR=/tmp/docs INDEX_DIR=/tmp/index DB_PATH=/tmp/build.db PYTHONUTF8=1
 WORKDIR /build
 COPY backend backend
-COPY scripts/download_models.py scripts/prune_hf_cache.py scripts/
+COPY scripts/setup/download_models.py scripts/setup/prune_hf_cache.py scripts/setup/
 RUN mkdir -p /models \
  && if [ "$PRELOAD" = "1" ]; then \
-      python scripts/download_models.py \
+      python scripts/setup/download_models.py \
       # the original Whisper weights are only needed for the one-time CTranslate2 conversion
       && rm -rf /models/hf/hub/models--Oriserve--* /models/hf/xet \
       # ...and delete cache blobs no remaining model points to (~290 MB)
-      && python scripts/prune_hf_cache.py /models/hf/hub ; \
+      && python scripts/setup/prune_hf_cache.py /models/hf/hub ; \
     fi
 
 # ---------- 2b. Browser voice-detector files (served from /static/vendor instead of the CDN) ----------
 FROM ${PYTHON_IMAGE} AS vendor
 WORKDIR /build
-COPY scripts/fetch_vendor.py scripts/fetch_vendor.py
-RUN python scripts/fetch_vendor.py
+COPY scripts/setup/fetch_vendor.py scripts/setup/fetch_vendor.py
+RUN python scripts/setup/fetch_vendor.py
 
 # ---------- 3. Runtime ----------
 FROM ${PYTHON_IMAGE} AS runtime

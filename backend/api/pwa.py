@@ -5,7 +5,7 @@
   Chrome fetches the manifest and icons without cookies, and the offline page must work when logged out.
 * sw.js gets a cache version = app version + hash of the shell files, so a deploy that changes any file
   automatically replaces the old cache.
-* If scripts/fetch_vendor.py has downloaded the VAD/onnxruntime files into frontend/vendor/, index.html is served
+* If scripts/setup/fetch_vendor.py has downloaded the VAD/onnxruntime files into frontend/vendor/, index.html is served
   with local URLs; otherwise it keeps the jsdelivr CDN URLs.
 """
 from __future__ import annotations
@@ -24,7 +24,7 @@ from backend.core.config import ROOT
 
 STATIC = ROOT / "frontend"
 VENDOR = STATIC / "vendor"
-# Keep in sync with scripts/fetch_vendor.py (versions) and the <script> tags in frontend/index.html.
+# Keep in sync with scripts/setup/fetch_vendor.py (versions) and the <script> tags in frontend/index.html.
 ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/"
 VAD_CDN = "https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.29/dist/"
 CDN = {ORT_CDN: "/static/vendor/ort/", VAD_CDN: "/static/vendor/vad/"}

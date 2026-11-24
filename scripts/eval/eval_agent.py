@@ -1,9 +1,9 @@
 """Agent eval: 25 text prompts. Checks that the expected tool is called and that the reply
 language/script is right (English in -> English; Hindi/Hinglish in -> Devanagari).
 
-    python scripts/eval_agent.py              # tools are mocked (deterministic, no side effects)
-    python scripts/eval_agent.py --live       # call the real tools (web, weather) on a temp DB
-    python scripts/eval_agent.py --delay 6    # seconds between prompts (free tier ~10 requests/min)
+    python scripts/eval/eval_agent.py              # tools are mocked (deterministic, no side effects)
+    python scripts/eval/eval_agent.py --live       # call the real tools (web, weather) on a temp DB
+    python scripts/eval/eval_agent.py --delay 6    # seconds between prompts (free tier ~10 requests/min)
 
 Uses Gemini quota: about 2 requests per prompt.
 """
@@ -15,7 +15,7 @@ import tempfile
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 os.environ["DB_PATH"] = str(Path(tempfile.mkdtemp()) / "eval.db")
 

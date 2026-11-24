@@ -29,8 +29,8 @@ First public release.
 - Google Cloud Run deployment (`deploy/cloudrun.ps1`): scale to zero, Secret Manager, a Cloud Storage bucket for
   persistence (`STORAGE_BACKEND=gcs`), a budget alert, and a one-command teardown.
 - Idle auto-disconnect (`IDLE_DISCONNECT_MIN`) to avoid paying for forgotten tabs.
-- Installable PWA: web manifest, original icon set (`scripts/make_icons.py`), app-shell service worker with an
-  offline page, a self-hosted VAD/onnxruntime (`scripts/fetch_vendor.py`), and gzip (the 11 MB WASM downloads as 2.9 MB).
+- Installable PWA: web manifest, original icon set (`scripts/setup/make_icons.py`), app-shell service worker with an
+  offline page, a self-hosted VAD/onnxruntime (`scripts/setup/fetch_vendor.py`), and gzip (the 11 MB WASM downloads as 2.9 MB).
 - Phone UI: two-row composer, larger touch targets, safe areas, Screen Wake Lock in voice mode, and
   microphone-permission explainer and help screens.
 

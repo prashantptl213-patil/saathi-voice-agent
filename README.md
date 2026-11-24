@@ -55,7 +55,7 @@ $env:ENABLE_FUNCTION_ACTIONS = "1"; .\run.ps1   # first start downloads Function
 Then say "switch to dark mode", "scroll down", "search for rent" or "submit the message form" (it asks for a
 yes first). **Adding an action** takes one entry in `app/actions/registry.py` and one handler in
 `static/js/actions/executor.js`. The base model gets few commands right; make training data with
-`scripts\generate_dataset.py`, fine-tune with Google's guide, and measure with `scripts\eval_actions.py`.
+`scripts\finetune\generate_dataset.py`, fine-tune with Google's guide, and measure with `scripts\eval\eval_actions.py`.
 Details: [docs/actions.md](docs/actions.md).
 
 ## Documentation

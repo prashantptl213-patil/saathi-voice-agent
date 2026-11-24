@@ -3,7 +3,7 @@
 // "vad-prob" (0..1), "ptt-start", "ptt-end" {audio}.
 import { emit, prefs, app } from "../core/state.js";
 
-// The server sets window.SAATHI_ASSETS: /static/vendor/... when scripts/fetch_vendor.py has run, else the CDN.
+// The server sets window.SAATHI_ASSETS: /static/vendor/... when scripts/setup/fetch_vendor.py has run, else the CDN.
 const ASSETS = window.SAATHI_ASSETS || {};
 const VAD_BASE = ASSETS.vad || "https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.29/dist/";
 const ORT_BASE = ASSETS.ort || "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";

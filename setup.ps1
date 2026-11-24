@@ -38,12 +38,12 @@ if (-not $espeak) {
 }
 
 Write-Host "== Downloading models (~2 GB: Parakeet, Supertonic-3, Whisper-Hinglish, embeddings; one time) ==" -ForegroundColor Cyan
-& .\.venv\Scripts\python.exe scripts\download_models.py
+& .\.venv\Scripts\python.exe scripts\setup\download_models.py
 
 Write-Host "== Browser voice-detector files (~14 MB, served locally instead of the CDN) ==" -ForegroundColor Cyan
-& .\.venv\Scripts\python.exe scripts\fetch_vendor.py
+& .\.venv\Scripts\python.exe scripts\setup\fetch_vendor.py
 
 Write-Host "== System check ==" -ForegroundColor Cyan
-& .\.venv\Scripts\python.exe scripts\check_system.py
+& .\.venv\Scripts\python.exe scripts\setup\check_system.py
 
 Write-Host "`nDone. Start with  .\run.ps1  and open http://127.0.0.1:8000 in Chrome/Edge." -ForegroundColor Green

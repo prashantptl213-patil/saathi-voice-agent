@@ -1,8 +1,8 @@
 """Compare STT engines on tests/eval (10 English, 10 Hindi, 10 Hinglish): WER/CER per language.
 
-    python scripts/eval_stt.py                                  # hinglish, hinglish-ct2, parakeet, hybrid
-    python scripts/eval_stt.py --engines hybrid,parakeet -v     # print every hypothesis
-    python scripts/eval_stt.py --mode hi                        # force the language mode
+    python scripts/eval/eval_stt.py                                  # hinglish, hinglish-ct2, parakeet, hybrid
+    python scripts/eval/eval_stt.py --engines hybrid,parakeet -v     # print every hypothesis
+    python scripts/eval/eval_stt.py --mode hi                        # force the language mode
 
 Scoring: lower-cased, punctuation stripped, spelled numbers before units normalized, and common
 romanization variants folded (aa->a, ee->i, w->v, ...), because Hinglish has no fixed spelling.
@@ -19,11 +19,12 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from evalkit import pick_reference, wer_cer  # noqa: E402
+
 from backend.voice.stt import STT  # noqa: E402
-from scripts.eval.evalkit import pick_reference, wer_cer  # noqa: E402
 
 LANGS = ("en", "hi", "hinglish")
 
@@ -52,7 +53,7 @@ def main() -> None:
     audio_dir = ROOT / "tests/eval/audio"
     items = [it for it in items if (audio_dir / f"{it['id']}.wav").exists()]
     if not items:
-        sys.exit("No WAVs in tests/eval/audio - run: python scripts/make_eval_audio.py")
+        sys.exit("No WAVs in tests/eval/audio - run: python scripts/eval/make_eval_audio.py")
     audios = {it["id"]: read_wav(audio_dir / f"{it['id']}.wav") for it in items}
 
     rows = []

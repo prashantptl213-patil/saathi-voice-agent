@@ -4,7 +4,7 @@ name: CI
 on:
   push:
     branches: ["**"]
-    tags-ignore: ["v*"]      # release tags are handled by deploy/android workflows
+    tags-ignore: ["v*"]
   pull_request:
 
 permissions:

@@ -15,7 +15,7 @@ does for you. Every option has a safe default; only `GEMINI_API_KEY` is required
 
 | Variable | Default | What it does |
 |---|---|---|
-| `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` | `gemini-3.6-flash` / `gemini-3.5-flash-lite` | Main model, and the model used on 429/5xx and for small helper calls. Run `python scripts\check_system.py` to list what your key can use |
+| `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` | `gemini-3.6-flash` / `gemini-3.5-flash-lite` | Main model, and the model used on 429/5xx and for small helper calls. Run `python scripts\setup\check_system.py` to list what your key can use |
 | `GEMINI_THINKING` / `GEMINI_THINKING_DOCS` | `off` / `low` | Thinking level for chat, and after a document search |
 | `MAX_HISTORY_TURNS` | `12` | Past turns sent to Gemini |
 | `AUTO_TITLE` | `words` | `words` = first words of the chat, `llm` = a Gemini-written title |

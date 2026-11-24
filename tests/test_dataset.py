@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_generated_rows_match_the_registry(tmp_path):
-    subprocess.run([sys.executable, str(ROOT / "scripts" / "generate_dataset.py"), "--out", str(tmp_path),
+    subprocess.run([sys.executable, str(ROOT / "scripts" / "finetune" / "generate_dataset.py"), "--out", str(tmp_path),
                     "--per-action", "30"], check=True, capture_output=True)
     rows = [json.loads(line) for f in ("train.jsonl", "test.jsonl")
             for line in (tmp_path / f).read_text(encoding="utf-8").splitlines()]
