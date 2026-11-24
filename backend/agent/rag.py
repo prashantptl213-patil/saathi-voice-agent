@@ -1,12 +1,8 @@
-"""Local hybrid RAG over the user's personal documents.
+"""Search over the user's own documents (PDF, DOCX, TXT, MD, CSV, JSON).
 
-* Loaders: PDF, DOCX, TXT, MD, CSV, JSON
-* Chunking: page- and heading-aware, ~900 chars with overlap; every chunk keeps
-  {source, page, heading} so answers can show a citation chip ("about-me.md p.2")
-* Retrieval: dense (multilingual-e5-small, runs on CPU, understands Hindi + English)
-             + BM25 keyword search, merged with Reciprocal Rank Fusion
-* Optional cross-encoder reranker (RERANKER=1) for document queries only
-* Storage: plain numpy + json files in data/index (no vector DB server needed)
+Chunks are ~900 chars, split on pages and headings, and keep {source, page, heading} for citations.
+Retrieval mixes multilingual-e5-small embeddings with BM25 (reciprocal rank fusion); RERANKER=1 adds a
+cross-encoder for document questions. The index is plain numpy + json in data/index.
 """
 from __future__ import annotations
 

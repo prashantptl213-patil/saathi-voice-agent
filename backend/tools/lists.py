@@ -1,7 +1,6 @@
-"""Lists (shopping, to-do, packing...) and timers, as tools Gemini can call.
+"""List tools (shopping, to-do, packing...) and the timer tool.
 
-"add bread and eggs to my shopping list", "what's on my to-do list?", "tick off milk", "5 minute ka timer".
-Lists are stored on the server (app/tools/storage.db.py); timers run in the browser (static/js/actions/executor.js).
+Lists are stored on the server; timers run in the browser (frontend/js/actions/executor.js).
 """
 from __future__ import annotations
 

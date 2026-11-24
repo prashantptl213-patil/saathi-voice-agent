@@ -1,4 +1,4 @@
-"""Phase 4: the "Hey Saathi" wake word and translate mode."""
+"""The "Hey Saathi" wake word and translate mode."""
 import json
 
 import numpy as np

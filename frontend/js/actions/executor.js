@@ -1,4 +1,4 @@
-// Web executor for voice actions: one predefined handler per action in app/actions/registry.py.
+// Web executor for voice actions: one predefined handler per action in backend/actions/registry.py.
 // Never runs eval or injects scripts; it only clicks, types, scrolls and toggles what is already on the page.
 //
 // run(name, args) -> { status: "ok" | "error" | "ambiguous" | "not_found", detail?, options?, text?, count? }

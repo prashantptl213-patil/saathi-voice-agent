@@ -1,7 +1,7 @@
-"""Long-term memory: lasting facts about the user ("I'm vegetarian", "my sister's birthday is 12 March").
+"""Long-term memory ("I'm vegetarian", "my sister's birthday is 12 March").
 
-Facts are stored locally (app/tools/storage.db.py) and added to Gemini's instructions on every turn, so Saathi can
-use them later. The user sees and edits them in Settings -> Memory, and can switch memory off.
+Facts live in the local database and go into Gemini's instructions every turn. Users can view, edit or turn
+memory off in Settings.
 """
 from __future__ import annotations
 

@@ -1,12 +1,8 @@
-"""Confirmation gate and follow-up questions, one per WebSocket session.
+"""Per-session confirmations and follow-up questions.
 
-ConfirmationGate: an action with risk "confirm" is held until the user says yes (confirm_action) or no
-(cancel_action). It expires after ACTIONS_CONFIRM_TIMEOUT_S (15 s by default).
-
-Clarifier: when an action is missing a value ("fill the email field" -> with what?) or the page has several
-matching elements ("click save" -> which one?), the question's context is kept for one follow-up answer.
-
-Yes/no answers are matched with plain word rules, so confirming never depends on the model getting it right.
+ConfirmationGate holds a risky action until the user says yes or no (it expires after
+ACTIONS_CONFIRM_TIMEOUT_S). Clarifier remembers one open question ("click save" -> "which one?").
+Yes/no is matched with word rules, so confirming never depends on the model.
 """
 from __future__ import annotations
 

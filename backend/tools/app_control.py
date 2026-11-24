@@ -1,14 +1,9 @@
-"""Action tools: control the Saathi app (theme, panels, mute, new chat, voice mode, open a website) and, when the
-server runs on your own Windows PC, open desktop apps or write text into Notepad.
+"""App and PC control tools.
 
-App actions don't run on the server. The tool returns {"ok": true, "ui_action": {...}} and the server forwards
-that to the browser as a `ui_action` WebSocket message (app/main.py), where static/js/main.js applies it.
-So they work the same whether Gemini or FunctionGemma (app/actions) picked the tool.
-
-Desktop actions (open_app, write_in_notepad) are only registered when DESKTOP_ACTIONS allows it. The default
-`auto` turns them on only on Windows with the server bound to this machine (HOST=127.0.0.1/localhost), so a
-deployed server (Cloud Run) or someone on your Wi-Fi can never open programs on your PC. Only a fixed list of
-programs can start, without a shell, and user text only ever goes into a .txt file.
+App actions (theme, panels, mute, new chat, open a site) run in the browser: the tool returns a `ui_action`
+and the session forwards it over the WebSocket. Desktop actions (open_app, write_in_notepad) only exist when
+the server runs on your own Windows PC (DESKTOP_ACTIONS=auto and a localhost HOST). They can only start a
+fixed list of programs, never through a shell, and typed text only ever goes into a .txt file.
 """
 from __future__ import annotations
 
@@ -56,7 +51,7 @@ def resolve_site(site: str) -> tuple[str, str] | None:
 
 
 def _ui(action: str, args: dict, **extra) -> dict:
-    """The browser executor (static/js/actions/executor.js) runs `action` with `args`."""
+    """The browser executor (frontend/js/actions/executor.js) runs `action` with `args`."""
     return {"ok": True, "ui_action": {"name": action, "args": args}, **extra}
 
 

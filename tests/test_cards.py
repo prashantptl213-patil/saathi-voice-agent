@@ -1,4 +1,4 @@
-"""Rich cards and follow-up suggestions (app/cards.py), and that both reach the browser."""
+"""Rich cards and follow-up suggestions (backend/agent/cards.py), and that both reach the browser."""
 import json
 
 from backend import storage

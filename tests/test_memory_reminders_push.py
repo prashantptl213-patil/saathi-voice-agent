@@ -1,4 +1,4 @@
-"""Phase 3: memory, repeating reminders, push notifications, personality presets."""
+"""Memory, repeating reminders, push notifications and personalities."""
 import asyncio
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo

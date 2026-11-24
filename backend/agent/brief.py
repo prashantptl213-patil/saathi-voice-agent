@@ -1,7 +1,6 @@
-"""Morning brief: today's weather, today's reminders, open list items and the latest note, in ~20 seconds.
+"""Morning brief: weather, today's reminders, open list items and the latest note.
 
-Built from the tools Saathi already has, so it works without Gemini ("good morning", "brief me",
-"aaj ka plan"). Also registered as the get_daily_brief tool for other phrasings.
+Works without Gemini ("good morning", "aaj ka plan") and is also the get_daily_brief tool.
 """
 from __future__ import annotations
 

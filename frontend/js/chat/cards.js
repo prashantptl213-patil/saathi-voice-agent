@@ -1,4 +1,4 @@
-// Rich answer cards under a reply (made by app/cards.py): weather, cricket, reminder, note.
+// Rich answer cards under a reply (made by backend/agent/cards.py): weather, cricket, reminder, note.
 import { api } from "../core/api.js";
 import { h } from "../core/dom.js";
 import { emit } from "../core/state.js";

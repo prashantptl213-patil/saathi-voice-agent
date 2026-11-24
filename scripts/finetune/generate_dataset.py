@@ -4,15 +4,15 @@ Each row uses the format of Google's official fine-tuning guide (gemma.ai/models
     {"messages": [developer, user, assistant(tool_calls) ...], "tools": [declarations], "meta": {...}}
 "meta" (action, kind, the plain utterance) is for scripts/eval/eval_actions.py; drop it before training.
 
-What's generated, for every action in app/actions/registry.py:
+What's generated, for every action in backend/actions/registry.py:
   * >= --per-action varied utterances: templates x slot values, casual phrasing, filler words, ASR-style errors
     (typos, homophones, no punctuation), and Hinglish / Hindi-English phrasing for many actions
   * negatives: questions and chat -> escalate_to_cloud_model(query)
   * missing values: the call with only what was said (fill_field{field_name}); the validator then asks the
-    clarifying question ("What should I type?"), see app/actions/layer.py
+    clarifying question ("What should I type?"), see backend/actions/layer.py
   * multi-turn confirm / cancel flows for actions that need a yes
 
-The user turn ends with "(Now: <day date time>)" exactly like app/actions/engine.py builds it at run time.
+The user turn ends with "(Now: <day date time>)" exactly like backend/actions/engine.py builds it at run time.
 
     python scripts/finetune/generate_dataset.py                      # -> data/finetune/train.jsonl + test.jsonl
     python scripts/finetune/generate_dataset.py --per-action 60 --test-ratio 0.15 --seed 1 --out data/finetune

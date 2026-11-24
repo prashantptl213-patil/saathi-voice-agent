@@ -14,14 +14,14 @@ transcript ─► waiting for yes/no? ─► answering our question? ─► pre-
 
 | Part | File |
 |---|---|
-| Action registry: the single list of actions (schema, risk, platforms, executor, cue words) | `app/actions/registry.py` |
-| Model client: `onnx`, `transformers`, `vllm`, `ollama` behind one interface | `app/actions/model_client.py` |
-| Output parser (never raises) | `app/actions/parser.py` |
-| Validator and rate limit | `app/actions/validator.py` |
-| Confirmation gate and follow-up questions | `app/actions/gate.py` |
-| Engine (prompt, pre-check, decide) and per-session layer (gate, executor, replies) | `app/actions/engine.py`, `app/actions/layer.py` |
-| Reply templates (English and Hindi) | `app/actions/replies.py` |
-| Web executor and element lookup | `static/js/actions/executor.js`, `static/js/actions/lookup.js` |
+| Action registry: the single list of actions (schema, risk, platforms, executor, cue words) | `backend/actions/registry.py` |
+| Model client: `onnx`, `transformers`, `vllm`, `ollama` behind one interface | `backend/actions/model_client.py` |
+| Output parser (never raises) | `backend/actions/parser.py` |
+| Validator and rate limit | `backend/actions/validator.py` |
+| Confirmation gate and follow-up questions | `backend/actions/gate.py` |
+| Engine (prompt, pre-check, decide) and per-session layer (gate, executor, replies) | `backend/actions/engine.py`, `backend/actions/layer.py` |
+| Reply templates (English and Hindi) | `backend/actions/replies.py` |
+| Web executor and element lookup | `frontend/js/actions/executor.js`, `frontend/js/actions/lookup.js` |
 | Training data and evaluation | `scripts/finetune/generate_dataset.py`, `scripts/eval/eval_actions.py` |
 
 ## The actions
@@ -103,16 +103,16 @@ conversions exist.
 
 ## Adding an action
 
-1. **Registry** (`app/actions/registry.py`): add an `Action(...)` with a clear description (the model reads it),
+1. **Registry** (`backend/actions/registry.py`): add an `Action(...)` with a clear description (the model reads it),
    its parameters (`_s(...)` for text the user says, `_enum(...)` for fixed choices), `risk`, and `cue` (a regex
    of words that must be said).
-2. **Handler** (`static/js/actions/executor.js`): add one function to `HANDLERS` that returns
+2. **Handler** (`frontend/js/actions/executor.js`): add one function to `HANDLERS` that returns
    `{status: "ok"}` (or `not_found` / `ambiguous` / `error`), and call `remember(name, revert)` if it can be undone.
-3. Optional: a reply template in `app/actions/replies.py` (`WEB` dict), a meaning check in
-   `app/actions/validator.py` (`UI_CHECKS`), and templates in `scripts/finetune/generate_dataset.py` so the fine-tuned
+3. Optional: a reply template in `backend/actions/replies.py` (`WEB` dict), a meaning check in
+   `backend/actions/validator.py` (`UI_CHECKS`), and templates in `scripts/finetune/generate_dataset.py` so the fine-tuned
    model learns it. `tests/test_dataset.py` fails until the new action has training examples.
 
-A server-side action instead uses `executor=SERVER` and a Python tool in `app/tools/`.
+A server-side action instead uses `executor=SERVER` and a Python tool in `backend/tools/`.
 
 ## Accuracy without fine-tuning
 

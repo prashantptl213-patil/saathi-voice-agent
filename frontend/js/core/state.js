@@ -15,10 +15,10 @@ export const DEFAULTS = {
   stt_engine: "",             // "" = server default
   model: "", thinking: "default",
   sidebar_collapsed: false,
-  persona: "friendly",        // friendly | professional | funny | didi | teacher (app/llm.py PERSONAS)
+  persona: "friendly",        // friendly | professional | funny | didi | teacher (backend/agent/llm.py PERSONAS)
   memory: true,               // use remembered facts in replies
   sound_cues: true,           // soft tones: listening, got it, tool done, reminder
-  wake_word: false,           // hands-free only answers after "Hey Saathi" (app/wake.py)
+  wake_word: false,           // hands-free only answers after "Hey Saathi" (backend/voice/wake.py)
   volume: 1,                  // reply volume (voice: "louder" / "awaaz kam karo")
   font_size: "medium",         // small | medium | large (voice: "make the text bigger")
 };

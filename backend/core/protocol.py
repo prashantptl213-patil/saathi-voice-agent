@@ -79,7 +79,7 @@ def summarize_tool(name: str, args: dict, result) -> dict:
     if "error" in result:
         out["summary"] = str(result["error"])[:200]
         return out
-    if "status" in result:  # a browser action's result (static/js/actions/executor.js)
+    if "status" in result:  # a browser action's result (frontend/js/actions/executor.js)
         out["ok"] = result["status"] == "ok"
         out["summary"] = str(result.get("detail") or result["status"])[:160]
         return out

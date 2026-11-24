@@ -144,7 +144,7 @@ class Settings:
     cache_cricket_s: int = field(default_factory=lambda: _int("CACHE_CRICKET_S", 30))
     cache_search_s: int = field(default_factory=lambda: _int("CACHE_SEARCH_S", 300))
 
-    # --- voice actions: FunctionGemma in front of Gemini (app/actions, docs/actions.md; off by default) ---
+    # --- voice actions: FunctionGemma in front of Gemini (backend/actions, docs/actions.md; off by default) ---
     # ROUTER_* names from earlier versions still work
     enable_function_actions: bool = field(default_factory=lambda: _bool(
         "ENABLE_FUNCTION_ACTIONS", _bool("ROUTER_ENABLED", False)))
@@ -158,7 +158,7 @@ class Settings:
                                                                  "model_q4.onnx"))
     actions_endpoint: str = field(default_factory=lambda: _env("ACTIONS_ENDPOINT").rstrip("/"))
     actions_endpoint_model: str = field(default_factory=lambda: _env("ACTIONS_ENDPOINT_MODEL"))
-    # which actions the model is offered (empty = all in app/actions/registry.py)
+    # which actions the model is offered (empty = all in backend/actions/registry.py)
     actions_allow: list[str] = field(default_factory=lambda: _list("ACTIONS_ALLOW") or _list("ROUTER_TOOLS"))
     actions_confirm: list[str] = field(default_factory=lambda: _list("ACTIONS_CONFIRM"))   # extra "confirm" actions
     actions_block: list[str] = field(default_factory=lambda: _list("ACTIONS_BLOCK"))       # never run these
@@ -177,7 +177,7 @@ class Settings:
     # push services want a contact in the VAPID "sub" claim: a mailto: or https: URL you control
     vapid_subject: str = field(default_factory=lambda: _env("VAPID_SUBJECT", "mailto:saathi@example.com"))
 
-    # --- action tools (app/tools/actions.py) ---
+    # --- action tools (backend/tools/app_control.py) ---
     # open_app / write_in_notepad: auto = only on Windows with HOST bound to this machine; 1 = on (Windows); 0 = off
     desktop_actions: str = field(default_factory=lambda: _env("DESKTOP_ACTIONS", "auto"))
 

@@ -1,14 +1,11 @@
-"""Text-to-speech on CPU, behind one interface.
+"""Text-to-speech on CPU. If TTS_ENGINE fails to load we fall back down this list:
 
-Engines (TTS_ENGINE) — tried in order, falling back to the next one if loading fails:
-  supertonic   Supertone Supertonic-3 (ONNX Runtime, ~99M params, 44.1 kHz). 31 languages including
-               English and Hindi, 10 voices (F1-F5, M1-M5) usable for every language. Default.
-               Note: the upstream project is archived; the weights are pinned to a fixed revision.
-  kokoro       hexgrad/Kokoro-82M (PyTorch, 24 kHz). Hindi needs espeak-ng.
-  kokoro-onnx  Kokoro int8 ONNX via the optional `kokoro-onnx` package (files in data/models/kokoro-onnx).
-  sapi         Windows built-in voices via pyttsx3 (always-available offline fallback).
+  supertonic   Supertonic-3, 44.1 kHz, English + Hindi, 10 voices (default; weights pinned, upstream archived)
+  kokoro       Kokoro-82M on PyTorch (Hindi needs espeak-ng)
+  kokoro-onnx  Kokoro int8 via the optional kokoro-onnx package
+  sapi         Windows voices through pyttsx3, the offline last resort
 
-Hindi text must be in Devanagari; the agent prompt makes Gemini reply that way for Hindi/Hinglish.
+Hindi text has to be in Devanagari.
 """
 from __future__ import annotations
 

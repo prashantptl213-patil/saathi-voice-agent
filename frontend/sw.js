@@ -79,7 +79,7 @@ async function networkFirst(req) {
   }
 }
 
-// ---- reminder notifications when Saathi isn't open (Web Push, app/push.py) ----
+// ---- reminder notifications when Saathi isn't open (Web Push, backend/services/push.py) ----
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (_) { data = { body: event.data && event.data.text() }; }

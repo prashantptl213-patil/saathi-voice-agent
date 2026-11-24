@@ -767,7 +767,7 @@ input[type=range], .check input { accent-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .msg, .hero-mark::before { animation: none; } }
 
 /* =====================================================================================================
-   Phase 1: live status, rich cards, follow-up chips, "speaking" animation
+   Live status, answer cards, follow-up chips, "speaking" animation
    ===================================================================================================== */
 /* live status line ("Checking the weather in Pune…") until the reply's text starts */
 .status-line { display: inline-flex; align-items: center; gap: 9px; align-self: flex-start; margin: 2px 0 6px; padding: 6px 12px 6px 10px;
@@ -860,7 +860,7 @@ input[type=range], .check input { accent-color: var(--accent); }
 }
 
 /* =====================================================================================================
-   Phase 2: timers, lists, morning brief
+   Timers, lists, morning brief
    ===================================================================================================== */
 /* floating timers, just above the message box */
 .timers { position: absolute; right: 18px; bottom: 118px; z-index: 7; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
@@ -917,7 +917,7 @@ input[type=range], .check input { accent-color: var(--accent); }
   .timer-chip { padding: 4px 4px 4px 6px; }
 }
 
-/* Phase 3: settings rows */
+/* settings rows */
 .push-row { justify-content: flex-start; flex-wrap: wrap; }
 #reminderForm .form-row select, .item-edit .form-row select { padding: 7px 8px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); }
 .card-sec code { font-family: var(--mono); font-size: 12px; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
@@ -926,7 +926,7 @@ input[type=range], .check input { accent-color: var(--accent); }
 #reminderForm .form-row input[type=datetime-local] { flex: 1 1 100%; }
 #reminderForm .form-row select { flex: 1; }
 
-/* ---- phase 4: wake word + translate mode ---- */
+/* ---- wake word + translate mode ---- */
 .mic[data-state="waiting"] { --c: var(--teal); }
 .mic[data-state="waiting"]::before { border-color: color-mix(in srgb, var(--teal) 28%, transparent); border-style: dashed; }
 .translate-bar { max-width: var(--content-w); margin: 0 auto 8px; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 14px;

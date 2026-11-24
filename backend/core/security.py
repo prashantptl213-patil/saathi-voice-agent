@@ -1,13 +1,7 @@
-"""Login + hardening for public deployments.
+"""Login and hardening for public deployments. All of it is off when APP_PASSWORD is empty.
 
-Everything here is OFF when APP_PASSWORD is empty (local development with .\\run.ps1).
-
-* Login: POST /login with the password -> a signed, HttpOnly session cookie.
-  The cookie is "<expiry>.<nonce>.<hmac>" signed with SESSION_SECRET (stdlib hmac, no extra dependency).
-  Changing APP_PASSWORD or SESSION_SECRET logs every device out.
-* AuthMiddleware guards every HTTP route and the WebSocket, except a few public paths.
-* Failed logins are rate-limited per client IP; WebSocket origins must match the host.
-* SecurityHeadersMiddleware adds standard browser hardening headers.
+The session cookie is "<expiry>.<nonce>.<hmac>" signed with SESSION_SECRET; changing the password or the
+secret logs everyone out. Failed logins are rate-limited per IP, and WebSocket origins must match the host.
 """
 from __future__ import annotations
 

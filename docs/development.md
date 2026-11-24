@@ -8,7 +8,7 @@
 2. Copies `.env.example` → `.env`. Put your `GEMINI_API_KEY` there, never in `.env.example`.
 3. Downloads and prepares the models into `data/models/`, about 2 GB: Parakeet 650 MB, Supertonic 400 MB,
    Whisper-Hinglish 290 MB plus its CTranslate2 copy, and e5 470 MB.
-4. Downloads the browser voice-detector files into `static/vendor/` (about 14 MB, SHA-256 checked).
+4. Downloads the browser voice-detector files into `frontend/vendor/` (about 14 MB, SHA-256 checked).
 5. Runs `scripts/setup/check_system.py`, which also lists the Gemini models your key can use.
 
 If PowerShell blocks scripts: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
@@ -78,5 +78,5 @@ Results on a 4-core laptop (synthetic clips):
 ## Web app assets
 
 - Icons: edit `frontend/icons/logo.svg`, or bring a PNG, then run `python scripts\setup\make_icons.py [--source logo.png]`.
-- The service worker (`static/sw.js`) caches only the app shell. Its cache name includes a hash of the files, so
+- The service worker (`frontend/sw.js`) caches only the app shell. Its cache name includes a hash of the files, so
   each deploy replaces it. To check installability: Chrome DevTools → **Application** → *Manifest*.

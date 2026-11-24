@@ -74,7 +74,7 @@ class Session:
         self.model: str | None = None
         self.thinking: str | None = None
         self.mute = False
-        self.persona = "friendly"      # Settings -> Personality (app/llm.py PERSONAS)
+        self.persona = "friendly"      # Settings -> Personality (backend/agent/llm.py PERSONAS)
         self.memory_on = True          # Settings -> Memory: use remembered facts in replies
         self.last_lang = "en"
         self.translate: str | None = None   # translate mode: "auto" | "en" | "hi" (target), None = off
@@ -446,7 +446,7 @@ class Session:
                        engine=f"{settings.gemini_fallback_model or agent.model} (translate)")
 
     async def _ui_action(self, tid: int, result) -> None:
-        """App-control tools (app/tools/actions.py) return a ui_action for the browser to apply."""
+        """App-control tools (backend/tools/app_control.py) return a ui_action for the browser to apply."""
         if isinstance(result, dict) and isinstance(result.get("ui_action"), dict):
             await self.send({"type": "ui_action", "turn": tid, "id": None, **result["ui_action"]})
 

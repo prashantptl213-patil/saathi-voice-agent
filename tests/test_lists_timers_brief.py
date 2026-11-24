@@ -1,4 +1,4 @@
-"""Phase 2: instant voice commands, timers, lists and the morning brief."""
+"""Instant voice commands, timers, lists and the morning brief."""
 import asyncio
 import json
 from datetime import timedelta

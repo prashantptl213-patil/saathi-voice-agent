@@ -225,7 +225,7 @@ function onMessage(m) {
       if (m.turn === app.activeTurn && turnEl[m.turn]) chat.setFollowups(turnEl[m.turn], m.items);
       break;
     case "ui_action":
-      // a voice action (app/actions): run it and, if the server waits for it, report how it went
+      // a voice action (backend/actions): run it and, if the server waits for it, report how it went
       if (m.id) actions.run(m.name, m.args).then((res) => send({ type: "action_result", id: m.id, ...res }));
       else if (m.turn === app.activeTurn) actions.run(m.name, m.args);
       break;

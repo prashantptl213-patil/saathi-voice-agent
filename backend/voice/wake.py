@@ -1,15 +1,13 @@
-"""Wake word: "Hey Saathi".
+"""Wake word ("Hey Saathi") without a wake-word model.
 
-No extra model: in wake-word mode the browser's voice detector (Silero VAD) still cuts speech into phrases, and the
-server's normal speech-to-text transcribes each one. A phrase only becomes a turn when it starts (or ends) with the
-assistant's name; everything else is dropped without being saved or shown. That works for any name, in Hindi and
-English, and runs on CPU.
+In wake mode the browser still cuts speech into phrases and the server transcribes them as usual; a phrase
+only becomes a turn if it starts or ends with the assistant's name.
 
     split_wake("Hey Saathi, what's the weather?")  -> "what's the weather?"
     split_wake("साथी, टाइमर लगाओ")                  -> "टाइमर लगाओ"
     split_wake("what's the time, Saathi?")           -> "what's the time?"
-    split_wake("hey saathi")                         -> ""      (just the name: wait for the request)
-    split_wake("pass the salt")                      -> None    (not for Saathi)
+    split_wake("hey saathi")                         -> ""     (wait for the request)
+    split_wake("pass the salt")                      -> None   (not for us)
 """
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""App / PC tools that Gemini can call (app/tools/actions.py)."""
+"""App / PC tools that Gemini can call (backend/tools/app_control.py)."""
 import pytest
 
 from backend.core.config import settings

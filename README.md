@@ -53,8 +53,8 @@ $env:ENABLE_FUNCTION_ACTIONS = "1"; .\run.ps1   # first start downloads Function
 ```
 
 Then say "switch to dark mode", "scroll down", "search for rent" or "submit the message form" (it asks for a
-yes first). **Adding an action** takes one entry in `app/actions/registry.py` and one handler in
-`static/js/actions/executor.js`. The base model gets few commands right; make training data with
+yes first). **Adding an action** takes one entry in `backend/actions/registry.py` and one handler in
+`frontend/js/actions/executor.js`. The base model gets few commands right; make training data with
 `scripts\finetune\generate_dataset.py`, fine-tune with Google's guide, and measure with `scripts\eval\eval_actions.py`.
 Details: [docs/actions.md](docs/actions.md).
 
@@ -73,11 +73,12 @@ Details: [docs/actions.md](docs/actions.md).
 ## Project structure
 
 ```
-app/            Python backend (FastAPI): voice pipeline, speech-to-text, text-to-speech, Gemini, tools, RAG
-app/actions/    Voice actions: registry, FunctionGemma client, parser, validator, confirmation gate
-static/         Web app (vanilla JS modules, CSS, PWA manifest, service worker, icons; js/actions/ = executor)
-scripts/        Setup, benchmark, evaluation and asset scripts
-tests/          pytest suite (no models or network needed), tests/js (node:test), evaluation clips
+backend/        Python server (FastAPI): api/ routes, ws/ voice session, agent/ (Gemini, RAG), voice/ (STT, TTS,
+                wake word), actions/ (FunctionGemma), tools/, storage/, services/, core/
+frontend/       Web app: plain JS modules in js/core, voice, chat, panels, features, actions; css/; PWA files
+android/        Native Android app (Kotlin) that talks to your Saathi server
+scripts/        setup/, eval/ and finetune/ helpers
+tests/          pytest suite (no models or network needed), js/ (node:test), eval/ clips
 deploy/         Docker entrypoint and Google Cloud Run deployment
 docs/           Documentation and screenshots
 data/docs/      Your personal documents for Q&A (a sample is included)

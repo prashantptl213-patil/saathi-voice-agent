@@ -1,17 +1,9 @@
-"""Speech-to-text on CPU, behind one interface.
+"""Speech-to-text on CPU.
 
-Engines (STT_ENGINE)
---------------------
-hybrid (default)
-    English  -> nvidia/parakeet-tdt-0.6b-v3 (onnx-asr, int8): very fast and accurate English,
-                but it has NO Hindi.
-    Hindi / Hinglish -> Oriserve/Whisper-Hindi2Hinglish-Swift as CTranslate2 int8 (faster-whisper),
-                which outputs romanized Hinglish.
-    Language mode "auto": Parakeet runs first. If it is not confident, or the text does not
-    look like English, Whisper-Hinglish re-runs on the same audio. After a Hindi turn the
-    router tries Whisper first (sticky language), so Hindi speakers don't pay for two passes.
-parakeet / hinglish-ct2 / hinglish (transformers) / faster-whisper / qwen3-asr-onnx
-    Single engines. Every engine is loaded at startup (never in the request path) and warmed up.
+STT_ENGINE=hybrid (default) uses Parakeet for English and Whisper-Hinglish (CTranslate2) for Hindi/Hinglish.
+In auto mode Parakeet goes first; if it isn't confident or the text doesn't look English, Whisper re-runs on
+the same audio. After a Hindi turn Whisper goes first, so Hindi speakers don't pay for two passes.
+Single engines: parakeet, hinglish-ct2, hinglish, faster-whisper, qwen3-asr-onnx.
 """
 from __future__ import annotations
 

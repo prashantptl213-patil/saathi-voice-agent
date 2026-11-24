@@ -1,12 +1,8 @@
-"""Action registry: the single source of truth for everything the voice action layer can do.
+"""Every action the voice action layer can run. See docs/actions.md.
 
-Each action has a name, a description and JSON-schema parameters (what FunctionGemma sees), a risk level, the
-platforms it runs on, who executes it, and a `cue`: words that must appear in what the user said before the
-action may run (a cheap guard against the model inventing an action). Adding an action = one entry here plus
-one handler (static/js/actions/executor.js for browser actions). See docs/actions.md.
-
-Parameter spec keys: type (string|integer|number|boolean), description, enum, minimum, maximum,
-format ("url"), grounded (True = the value must come from the user's own words).
+An action has FunctionGemma's schema, a risk level, platforms, an executor, and `cue` words that must appear in
+what the user said, so the model can't invent an action out of nothing. Parameter keys: type, description,
+enum, minimum, maximum, format="url", grounded (the value has to come from the user's own words).
 """
 from __future__ import annotations
 
@@ -14,7 +10,7 @@ from dataclasses import dataclass, field
 
 SAFE, CONFIRM, BLOCKED = "safe", "confirm", "blocked"
 WEB, MOBILE, DESKTOP = "web", "mobile", "desktop"
-# who runs it: the browser (web executor), the server (a Python tool in app/tools), the user's PC (desktop),
+# who runs it: the browser (web executor), the server (a Python tool in backend/tools), the user's PC (desktop),
 # the action layer itself (agent), or Gemini with page context (llm)
 BROWSER, SERVER, PC, AGENT, LLM = "browser", "server", "desktop", "agent", "llm"
 
@@ -57,7 +53,7 @@ OPEN = r"\b(open|go to|goto|take me to|show|visit|launch|kholo|khol|dikhao|chalo
 THEME_CUE = r"\b(dark|light|night)\s*(mode|theme)\b|\btheme\b|डार्क|लाइट|थीम"
 
 _ACTIONS: list[Action] = [
-    # -- navigation ---------------------------------------------------------------------------------------
+    # -- navigation
     Action("open_page", "Open a page or section of this app by its name, e.g. settings, notes, documents, chats.",
            {"page_name": _s("Name of the page as the user said it.")}, ("page_name",), cue=OPEN),
     Action("open_url", "Open a website in a new browser tab.",
@@ -69,7 +65,7 @@ _ACTIONS: list[Action] = [
     Action("refresh_page", "Reload the current page.", cue=r"\brefresh\b|\breload\b|रिफ्रेश|रीलोड"),
     Action("switch_tab", "Switch to a tab inside the app by its name, e.g. Documents, Notes & Reminders, Settings.",
            {"tab_name": _s("Name of the tab.")}, ("tab_name",), cue=r"\btabs?\b|टैब"),
-    # -- interaction -----------------------------------------------------------------------------------------
+    # -- interaction
     Action("click_element", "Click a button, link or other element by its visible label.",
            {"label": _s("The element's label as the user said it.")}, ("label",),
            cue=r"\b(click|press|tap|hit|dabao|daba do)\b|क्लिक|दबा"),
@@ -99,7 +95,7 @@ _ACTIONS: list[Action] = [
            cue=r"\b(scroll|go|jump|take me|move) (down |up )?to\b|\bsection\b|सेक्शन"),
     Action("submit_form", "Submit a form.", {"form_name": _s("Name of the form, e.g. message or login.")},
            ("form_name",), risk=CONFIRM, cue=r"\b(submit|send|bhejo)\b|सबमिट|भेज"),
-    # -- search ----------------------------------------------------------------------------------------------
+    # -- search
     Action("search", "Search in this app (for example your chats) for some text.",
            {"query": _s("What to search for.")}, ("query",), reversible=True,
            cue=r"\b(search|find|look for|dhundo|dhoondo|khojo)\b|खोज|ढूंढ|ढूँढ"),
@@ -115,7 +111,7 @@ _ACTIONS: list[Action] = [
            {"index": {"type": "integer", "description": "Position, starting at 1.", "minimum": 1, "maximum": 50}},
            ("index",), cue=r"\bresults?\b|\b(first|second|third|fourth|fifth|last|pehla|pahla|doosra|dusra|teesra)\b|"
                            r"\bnumber \d+\b|पहला|पहली|दूसरा|दूसरी|तीसरा|तीसरी"),
-    # -- page ------------------------------------------------------------------------------------------------
+    # -- page
     Action("read_page_aloud", "Read the visible content of the page aloud.",
            cue=r"\bread\b.*\b(page|aloud|out|screen)\b|\bpadh\w*\b|पढ़|पढ"),
     Action("summarize_page", "Summarize what is on the page.", executor=LLM,
@@ -123,7 +119,7 @@ _ACTIONS: list[Action] = [
     Action("zoom", "Zoom the page to a percentage.",
            {"level": {"type": "integer", "description": "Zoom level in percent, 50 to 200.", "minimum": 50,
                       "maximum": 200}}, ("level",), reversible=True, cue=r"\bzoom|ज़ूम|जूम"),
-    # -- settings ---------------------------------------------------------------------------------------------
+    # -- settings
     Action("set_theme", "Switch the colour theme: dark mode, light mode, or follow the system setting.",
            {"mode": _enum("Theme.", ["light", "dark", "system"])}, ("mode",), reversible=True, cue=THEME_CUE),
     Action("set_language", "Change the language the assistant listens and replies in.",
@@ -135,7 +131,7 @@ _ACTIONS: list[Action] = [
                                                                  ["small", "medium", "large"])},
            ("size",), reversible=True,
            cue=r"\bfont|\btext size\b|\b(bigger|larger|smaller) (text|font)\b|\bakshar\b|फ़ॉन्ट|फॉन्ट"),
-    # -- agent control -------------------------------------------------------------------------------------------
+    # -- agent control
     Action("confirm_action", "Say yes to the action that is waiting for confirmation.", executor=AGENT,
            family="agent", cue=r"\b(yes|yeah|yep|confirm|sure|ok|okay|haan|han|ha|ji|go ahead|kar do)\b|हाँ|हां|जी"),
     Action("cancel_action", "Say no to the action that is waiting for confirmation.", executor=AGENT,
@@ -148,7 +144,7 @@ _ACTIONS: list[Action] = [
     Action("escalate_to_cloud_model", "Use this for anything the other functions can't do: questions, chat, "
            "explanations, news, or several steps at once.", {"query": _s("The user's request.", grounded=False)},
            ("query",), executor=AGENT, family="agent"),
-    # -- Saathi's own controls --------------------------------------------------------------------------------------
+    # -- Saathi's own controls
     Action("open_panel", "Open a panel of the app: notes (notes and reminders), documents, settings, latency, or "
            "chats (the conversation list). Use close to close the panel.",
            {"panel": _enum("Panel to open.", ["notes", "documents", "settings", "latency", "chats", "close"])},
@@ -170,7 +166,7 @@ _ACTIONS: list[Action] = [
     Action("write_in_notepad", "Open Notepad on the user's computer with the given text written in it.",
            {"text": _s("Exact text to write."), "title": _s("Optional short file name.")}, ("text",),
            platforms=(DESKTOP,), executor=PC, cue=r"\bnotepad\b|नोटपैड"),
-    # -- personal data and live info (Python tools in app/tools/builtin.py; params come from there) -------------------
+    # -- personal data and live info (Python tools in backend/tools/builtin.py; params come from there)
     Action("add_note", "", executor=SERVER, family="note", platforms=(WEB, MOBILE, DESKTOP),
            cue=r"\bnotes?\b|\blikh\s*lo\b|\blikho\b|write (this|it) down|\bjot\b|yaad rakh|नोट|लिख"),
     Action("list_notes", "", executor=SERVER, family="note", platforms=(WEB, MOBILE, DESKTOP),
@@ -192,7 +188,7 @@ _ACTIONS: list[Action] = [
 
 
 def _with_tool_schema(a: Action) -> Action:
-    """Server actions take their description and parameters from the Python tool (app/tools/builtin.py)."""
+    """Server actions take their description and parameters from the Python tool (backend/tools/builtin.py)."""
     if a.executor != SERVER:
         return a
     from backend.tools.registry import registry

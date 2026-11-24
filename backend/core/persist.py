@@ -1,15 +1,8 @@
-"""Optional persistence to a Google Cloud Storage bucket (STORAGE_BACKEND=gcs).
+"""Keep data in a Cloud Storage bucket (STORAGE_BACKEND=gcs). Cloud Run loses its disk when it scales to zero.
 
-Cloud Run containers lose their disk when they stop (scale to zero). With STORAGE_BACKEND=gcs:
-
-* on start, `python -m app.persist restore` (run by the Docker entrypoint) downloads the SQLite DB, your
-  documents and the search index from gs://GCS_BUCKET/GCS_PREFIX/ into the local data folders;
-* while running, `sync_loop()` uploads files that changed every PERSIST_INTERVAL_S seconds (only changed ones,
-  so it costs a few cheap API calls); the DB is copied with SQLite's backup API so the upload is never half-written;
-* on shutdown, one last sync runs.
-
-Only one instance must write (Cloud Run --max-instances 1). Uses the Cloud Storage JSON API with the service
-account token from the metadata server; no extra Python packages.
+On start `python -m backend.core.persist restore` pulls the DB, documents and index from the bucket. While
+running, changed files are pushed every PERSIST_INTERVAL_S (the DB via SQLite's backup API), and once more on
+shutdown. Only run one instance (--max-instances 1). No extra packages: JSON API + metadata-server token.
 """
 from __future__ import annotations
 

@@ -1,12 +1,8 @@
-"""PWA plumbing: manifest, service worker, offline page, index.html asset paths, cache headers.
+"""PWA bits: manifest, service worker, offline page, cache headers.
 
-* /manifest.webmanifest, /sw.js, /offline.html are served from the site root (a service worker's scope is the
-  folder it is served from, so /sw.js controls the whole app). These and /static/icons/* are public (no login):
-  Chrome fetches the manifest and icons without cookies, and the offline page must work when logged out.
-* sw.js gets a cache version = app version + hash of the shell files, so a deploy that changes any file
-  automatically replaces the old cache.
-* If scripts/setup/fetch_vendor.py has downloaded the VAD/onnxruntime files into frontend/vendor/, index.html is served
-  with local URLs; otherwise it keeps the jsdelivr CDN URLs.
+/sw.js is served from the root so its scope covers the whole app, and its cache name includes a hash of the
+shell files, so a deploy that changes any file replaces the old cache. The manifest, icons and offline page
+are public. If frontend/vendor/ exists (fetch_vendor.py), index.html uses local VAD/onnxruntime files.
 """
 from __future__ import annotations
 

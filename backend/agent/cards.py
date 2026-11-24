@@ -1,11 +1,7 @@
-"""Rich answer cards and follow-up suggestions (no extra model calls).
+"""Answer cards and follow-up suggestions, built from tool results without any model call.
 
-make_card(): a small, UI-ready summary of a tool result. The browser draws it (static/js/cards.js) under the
-reply: a weather card with a 3-day strip, a cricket scorecard (refreshable), or a reminder card with actions.
-Saathi still speaks the short text answer; the card is for the eyes.
-
-followups(): up to three one-tap suggestions for what to ask next, from the tools the turn used, in the reply's
-language. Templates only: free, instant, and never wrong about what the app can do.
+make_card() returns a small dict that frontend/js/chat/cards.js draws under the reply.
+followups() picks up to three next questions from fixed templates, in the reply's language.
 """
 from __future__ import annotations
 

@@ -1,14 +1,11 @@
-"""Model client: send a rendered FunctionGemma prompt, get the raw output back (special tokens kept).
+"""Runs FunctionGemma: prompt in, raw text out. ACTIONS_BACKEND picks where:
 
-One interface, swappable backends (ACTIONS_BACKEND):
-  onnx          onnx-community/functiongemma-270m-it-ONNX via onnxruntime. Default: no login, no PyTorch.
-  transformers  google/functiongemma-270m-it (or your fine-tuned folder) via PyTorch. Gated: needs HF_TOKEN.
-  vllm          a running vLLM server (ACTIONS_ENDPOINT, e.g. http://127.0.0.1:8001), OpenAI-style /v1/completions.
-  ollama        a running Ollama (ACTIONS_ENDPOINT, e.g. http://127.0.0.1:11434) with a FunctionGemma GGUF model
-                (ACTIONS_ENDPOINT_MODEL). Google publishes no official Ollama tag; community GGUFs exist.
+  onnx          onnx-community/functiongemma-270m-it-ONNX (default, no login, no PyTorch)
+  transformers  google/functiongemma-270m-it or your fine-tuned folder (gated, needs HF_TOKEN)
+  vllm          a vLLM server at ACTIONS_ENDPOINT (/v1/completions)
+  ollama        an Ollama server at ACTIONS_ENDPOINT with a FunctionGemma GGUF (ACTIONS_ENDPOINT_MODEL)
 
-Local backends decode greedily, cache the fixed prompt prefix (instructions + action declarations) once, and
-stop early when the answer doesn't start with a function call.
+Local backends decode greedily, cache the fixed prompt prefix, and stop early if no call is coming.
 """
 from __future__ import annotations
 

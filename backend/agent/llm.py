@@ -1,10 +1,7 @@
-"""Gemini agent: streaming text + function calling loop, tuned for spoken replies.
+"""Gemini: streamed replies with tool calls, tuned for speech.
 
-* one shared genai client (HTTP keep-alive)
-* thinking off/minimal for chat; a higher level only after a personal-document search
-* parallel execution when Gemini asks for several tools in one step
-* model fallback on 429/5xx; QuotaExceeded when both models are out of quota
-* clean rollback of the conversation on barge-in
+Tools run in parallel when Gemini asks for several at once. On 429/5xx we switch to the fallback model.
+A barge-in rolls the conversation back so Gemini never sees a half-spoken reply.
 """
 from __future__ import annotations
 

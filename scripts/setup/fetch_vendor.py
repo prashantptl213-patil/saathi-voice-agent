@@ -19,7 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "frontend" / "vendor"
 
-# Keep these versions in sync with the CDN URLs in static/index.html and static/js/mic.js.
+# Keep these versions in sync with the CDN URLs in frontend/index.html and frontend/js/voice/mic.js.
 PACKAGES = {
     "vad": ("@ricky0123/vad-web", "0.0.29", ["bundle.min.js", "vad.worklet.bundle.min.js", "silero_vad_v5.onnx"]),
     "ort": ("onnxruntime-web", "1.22.0", ["ort.wasm.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]),

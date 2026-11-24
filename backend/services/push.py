@@ -1,12 +1,7 @@
-"""Web Push: reminder notifications when Saathi isn't open (phone or desktop).
+"""Reminder notifications through Web Push (VAPID: free, no account).
 
-Standard Web Push with VAPID (free, no account): the browser gives us a subscription, and we send an encrypted
-message through the browser maker's push service (Google, Mozilla, Apple). The keys are made on first use and
-kept in the local database (never in git).
-
-Important: the server has to be running to send a notification. On your own PC that's whenever run.ps1 is
-running; on Cloud Run with min instances 0, nothing runs while the app is idle (see docs/deployment.md).
-Needs the optional `pywebpush` package; without it the feature reports itself as unavailable.
+Keys are created on first use and kept in the database. The server must be running to send anything, so on
+Cloud Run with 0 min instances nothing goes out while the app is idle. Needs the optional pywebpush package.
 """
 from __future__ import annotations
 
