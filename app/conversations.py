@@ -161,6 +161,49 @@ class ConversationStore:
             msgs = msgs[users[-turns]:]
         return msgs
 
+    def get_message(self, cid: str, mid: int) -> dict | None:
+        with self._conn() as c:
+            r = c.execute("SELECT * FROM messages WHERE conversation_id=? AND id=?", (cid, mid)).fetchone()
+            return self._msg(r) if r else None
+
+    def delete_message(self, cid: str, mid: int) -> list[int]:
+        """Delete one message. Deleting your own message also deletes the replies to it (up to your next
+        message), so the conversation stays a sequence of question/answer turns. Returns the deleted ids."""
+        with self._lock, self._conn() as c:
+            m = c.execute("SELECT id, role FROM messages WHERE conversation_id=? AND id=?", (cid, mid)).fetchone()
+            if not m:
+                return []
+            ids = [mid]
+            if m["role"] == "user":
+                nxt = c.execute("SELECT MIN(id) FROM messages WHERE conversation_id=? AND id>? AND role='user'",
+                                (cid, mid)).fetchone()[0]
+                q = "SELECT id FROM messages WHERE conversation_id=? AND id>? AND role!='user'"
+                args: tuple = (cid, mid)
+                if nxt:
+                    q += " AND id<?"
+                    args = (cid, mid, nxt)
+                ids += [r[0] for r in c.execute(q, args).fetchall()]
+            c.execute(f"DELETE FROM messages WHERE id IN ({','.join('?' * len(ids))})", ids)
+            return ids
+
+    def truncate_from(self, cid: str, mid: int) -> int:
+        """Delete message `mid` and everything after it (editing a message replaces the rest of the chat)."""
+        with self._lock, self._conn() as c:
+            return c.execute("DELETE FROM messages WHERE conversation_id=? AND id>=?", (cid, mid)).rowcount
+
+    def export_markdown(self, cid: str, assistant: str = "Saathi") -> str | None:
+        conv = self.get(cid)
+        if not conv:
+            return None
+        with self._conn() as c:
+            rows = [self._msg(r) for r in c.execute(
+                "SELECT * FROM messages WHERE conversation_id=? ORDER BY id", (cid,)).fetchall()]
+        out = [f"# {conv['title']}", "", f"_Exported from {assistant} · {conv['created_at'][:10]}_", ""]
+        for m in rows:
+            who = "You" if m["role"] == "user" else assistant
+            out += [f"**{who}** · {m['created_at'][:16].replace('T', ' ')}", "", m["raw_text"] or m["text"], ""]
+        return "\n".join(out)
+
     def pop_last_reply(self, cid: str) -> dict | None:
         """Delete assistant messages after the last user message; return that user message."""
         with self._lock, self._conn() as c:

@@ -10,6 +10,7 @@ import * as pwa from "./pwa.js";
 import * as sidebar from "./sidebar.js";
 import { app, emit, on, prefs, savePrefs } from "./state.js";
 import { toast } from "./toast.js";
+import { ask, closeMenu, menu } from "./ui.js";
 import * as voice from "./voice.js";
 
 const SUGGESTIONS = [
@@ -218,11 +219,11 @@ function onMessage(m) {
       app.conversationId = m.conversation.id;
       setHash(m.conversation.id);
       sidebar.upsert(m.conversation);
-      document.title = `${m.conversation.title} · Saathi`;
+      setChatTitle(m.conversation.title);
       break;
     case "conversation_updated":
       sidebar.upsert(m.conversation);
-      if (m.conversation.id === app.conversationId) document.title = `${m.conversation.title} · Saathi`;
+      if (m.conversation.id === app.conversationId) setChatTitle(m.conversation.title);
       break;
     case "reminder":
       toast(`⏰ ${m.text}`, { type: "reminder", timeout: 20000 });
@@ -235,6 +236,7 @@ function onMessage(m) {
     case "error":
       if (m.code === "quota") toast("Gemini free-tier quota exceeded (main and fallback model). Try again in a minute.", { type: "error", timeout: 10000 });
       else toast(m.text || "Something went wrong", { type: "error", timeout: 8000 });
+      if (/can't be edited/.test(m.text || "") && app.conversationId) openConversation(app.conversationId, true);
       textPending = false;
       updateSend();
       break;
@@ -303,6 +305,32 @@ function updateSend() {
 }
 
 function iconEl(name) { const s = h("span"); s.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`; return s.firstChild; }
+
+function setChatTitle(title) {
+  const t = title || "New chat";
+  $("chatTitle").textContent = t;
+  $("chatTitle").title = t;
+  document.title = title ? `${title} · Saathi` : "Saathi";
+}
+
+function chatMenuItems() {
+  const c = app.conversationId ? sidebar.get(app.conversationId) : null;
+  const items = [{ label: "New chat", icon: "plus", run: newChat }];
+  if (c) items.push("sep", ...sidebar.chatMenu(c));
+  items.push("sep", { label: "Keyboard shortcuts", icon: "keyboard", run: showShortcuts });
+  return items;
+}
+
+async function renameChat(c) {
+  const r = await ask({ title: "Rename chat", confirm: "Save", input: { value: c.title, label: "Chat title" } });
+  if (r.ok && r.value !== c.title) sidebar.renameTo(c, r.value);
+}
+
+function showShortcuts() {
+  const d = $("shortcutsDialog");
+  d.showModal();
+  $("shortcutsClose").focus();
+}
 
 function setModelBadge(model) { $("modelBadge").textContent = model || ""; $("modelBadge").title = `Gemini model: ${model}`; }
 
@@ -437,9 +465,9 @@ function setHash(id) {
   try { localStorage.setItem("saathi.lastConversation", id || ""); } catch { /* ignore */ }
 }
 
-async function openConversation(id) {
+async function openConversation(id, force = false) {
   if (!id) return newChat();
-  if (id === app.conversationId && $("msgList").children.length) { closeMobileSidebar(); return; }
+  if (!force && id === app.conversationId && $("msgList").children.length) { closeMobileSidebar(); return; }
   saveScroll();
   if (player.playing || app.generating) interrupt();
   app.conversationId = id;
@@ -458,7 +486,7 @@ async function openConversation(id) {
     chat.renderHistory(r.messages);
     hasMore = r.has_more;
     restoreScroll(id);
-    document.title = `${sidebar.title(id) || "Chat"} · Saathi`;
+    setChatTitle(sidebar.title(id) || "Chat");
   } catch (e) {
     $("msgList").innerHTML = "";
     chat.updateEmpty();
@@ -476,7 +504,7 @@ function newChat() {
   chat.clear();
   hasMore = false;
   sidebar.render();
-  document.title = "Saathi";
+  setChatTitle(null);
   closeMobileSidebar();
   input.focus();
 }
@@ -714,6 +742,19 @@ function wire() {
   $("sbOpen").addEventListener("click", toggleSidebar);
   $("scrim").addEventListener("click", () => { closeMobileSidebar(); if (drawer.isOpen()) drawer.close(); $("scrim").hidden = true; });
   $("newChat").addEventListener("click", newChat);
+  // touch screens: tap a message to show its actions (copy, edit, delete...)
+  $("msgList").addEventListener("click", (e) => {
+    if (!window.matchMedia("(hover: none)").matches || e.target.closest("a, button, textarea, details")) return;
+    const msg = e.target.closest(".msg");
+    if (!msg || getSelection().toString()) return;
+    const on = !msg.classList.contains("show-actions");
+    $("msgList").querySelectorAll(".msg.show-actions").forEach((m) => m.classList.remove("show-actions"));
+    msg.classList.toggle("show-actions", on);
+  });
+  $("chatMenuBtn").addEventListener("click", (e) => { e.stopPropagation(); menu($("chatMenuBtn"), chatMenuItems()); });
+  $("chatTitle").addEventListener("dblclick", () => { const c = sidebar.get(app.conversationId); if (c) renameChat(c); });
+  $("shortcutsLink").addEventListener("click", showShortcuts);
+  $("shortcutsClose").addEventListener("click", () => $("shortcutsDialog").close());
 
   // voice overlay
   voice.init({
@@ -733,6 +774,20 @@ function wire() {
       closeMobileSidebar();
     }
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
+    const dialogOpen = !!document.querySelector("dialog[open]");
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      closeMenu();
+      if (window.matchMedia("(max-width: 767px)").matches && !$("app").classList.contains("sb-mobile-open")) toggleSidebar();
+      else if ($("app").classList.contains("sb-collapsed")) toggleSidebar();
+      $("convSearch").focus();
+      return;
+    }
+    if (e.ctrlKey && e.altKey && e.key.toLowerCase() === "n") { e.preventDefault(); newChat(); return; }
+    if (!typing && !dialogOpen && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (e.key === "?") { e.preventDefault(); showShortcuts(); return; }
+      if (e.key === "/") { e.preventDefault(); input.focus(); return; }
+    }
     if (e.code === "Space" && prefs.mic_mode === "ptt" && !typing && !e.repeat && e.target.tagName !== "BUTTON") {
       e.preventDefault();
       player.ensure();
@@ -746,7 +801,40 @@ function wire() {
   // bus events from modules
   on("open-conversation", openConversation);
   on("conversation-deleted", (id) => { if (id === app.conversationId) newChat(); });
-  on("conversation-renamed", ({ id, title }) => { if (id === app.conversationId) document.title = `${title} · Saathi`; });
+  on("conversation-renamed", ({ id, title }) => { if (id === app.conversationId) setChatTitle(title); });
+  on("rename-chat", renameChat);
+  on("edit-message", ({ el, text }) => {
+    if (app.generating) { toast("Wait for the reply to finish, then edit.", { type: "info" }); return; }
+    player.ensure();
+    player.stop();
+    // this message and everything after it are replaced by the edited turn
+    for (let n = el; n;) { const next = n.nextElementSibling; n.remove(); n = next; }
+    chat.relayout();
+    if (!send({ type: "edit", message_id: Number(el.dataset.id), text })) {
+      toast("Not connected to the server", { type: "error" });
+      openConversation(app.conversationId, true);
+      return;
+    }
+    pendingStart = performance.now();
+    pendingVoice = false;
+    textPending = true;
+    updateSend();
+  });
+  on("delete-message", async (el) => {
+    if (app.generating) { toast("Wait for the reply to finish, then delete.", { type: "info" }); return; }
+    if (!el.dataset.id || !app.conversationId) return;
+    const mine = el.classList.contains("user");
+    const r = await ask({ title: mine ? "Delete this message?" : "Delete this reply?",
+      body: mine ? "Your message and the reply to it will be deleted." : "Only this reply will be deleted.",
+      confirm: "Delete", danger: true });
+    if (!r.ok) return;
+    try {
+      const res = await api.deleteMessage(app.conversationId, el.dataset.id);
+      for (const id of res.deleted) $("msgList").querySelector(`.msg[data-id="${id}"]`)?.remove();
+      chat.relayout();
+      toast("Deleted", { type: "ok", timeout: 1500 });
+    } catch (e) { toast("Couldn't delete: " + e.message, { type: "error" }); }
+  });
   on("toast", ({ msg, type, timeout }) => toast(msg, { type, timeout }));
   on("replay", (el) => {
     player.ensure();

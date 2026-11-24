@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { $, h, iconBtn } from "./dom.js";
 import { app, emit, prefs, savePrefs } from "./state.js";
 import { toast } from "./toast.js";
+import { ask, copyText, undoable } from "./ui.js";
 
 let current = "docs";
 
@@ -52,9 +53,12 @@ export async function refreshDocs() {
     renderList(ul, r.files, (f) => h("li", {},
       h("span", {}, f.name, " ", h("small", { text: `· ${f.chunks} chunks` })),
       iconBtn("trash", `Delete ${f.name}`, async () => {
-        if (!confirm(`Remove “${f.name}” from your documents?`)) return;
-        try { await api.deleteDoc(f.name); refreshDocs(); } catch (e) { toast("Delete failed: " + e.message, { type: "error" }); }
-      }, { class: "icon-btn" })), "No documents yet");
+        const r = await ask({ title: "Remove this document?", body: `“${f.name}” will be removed from your documents and its search index.`,
+          confirm: "Remove", danger: true });
+        if (!r.ok) return;
+        try { await api.deleteDoc(f.name); refreshDocs(); toast(`Removed ${f.name}`, { type: "ok" }); }
+        catch (e) { toast("Delete failed: " + e.message, { type: "error" }); }
+      }, { class: "icon-btn" })), "No documents yet. Drop a PDF, DOCX or text file above.");
   } catch { renderList(ul, [], null, "Could not load documents"); }
 }
 
@@ -74,18 +78,151 @@ export async function upload(files) {
 }
 
 // ------------------------------------------------------------------ notes & reminders
+let notes = [], reminders = [];
+const hidden = { notes: new Set(), reminders: new Set() };   // deleted, waiting for the Undo window to pass
+
+const fmtDue = (iso) => new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+const fmtDay = (iso) => new Date(iso).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+
+/** "2026-11-24T18:30" for <input type=datetime-local>, in local time. */
+function localInput(d) {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+function defaultDue() {
+  const d = new Date(Date.now() + 60 * 60000);
+  d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0);
+  return localInput(d);
+}
+
 export async function refreshPersonal() {
   try {
     const [n, r] = await Promise.all([api.notes(), api.reminders()]);
-    renderList($("reminderList"), r.reminders, (x) => h("li", {},
-      h("span", {}, x.text, h("br"), h("small", { text: new Date(x.due_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) })),
-      iconBtn("x", `Cancel reminder ${x.text}`, async () => { await api.cancelReminder(x.id); refreshPersonal(); }, { class: "icon-btn" })),
-    "No reminders");
-    renderList($("noteList"), n.notes, (x) => h("li", {},
-      h("span", {}, x.text, h("br"), h("small", { text: new Date(x.created_at).toLocaleDateString() })),
-      iconBtn("trash", "Delete note", async () => { await api.deleteNote(x.id); refreshPersonal(); }, { class: "icon-btn" })),
-    "No notes");
-  } catch { /* server not ready */ }
+    notes = n.notes;
+    reminders = r.reminders;
+  } catch { return; /* server not ready */ }
+  // never throw away an edit in progress (a reminder ringing refreshes this panel)
+  if (!$("reminderList").querySelector(".item-edit")) renderReminders();
+  if (!$("noteList").querySelector(".item-edit")) renderNotes();
+}
+
+function itemActions(...buttons) { return h("div", { class: "item-actions" }, ...buttons); }
+
+function renderReminders() {
+  const list = reminders.filter((x) => !hidden.reminders.has(x.id));
+  $("reminderCount").textContent = list.length ? String(list.length) : "";
+  renderList($("reminderList"), list, (x) => {
+    const li = h("li", { class: "item", dataset: { id: x.id } });
+    const main = h("div", { class: "item-main" }, h("p", { class: "item-text", text: x.text }),
+      h("small", { class: "due", text: fmtDue(x.due_at) }));
+    li.append(main, itemActions(
+      iconBtn("edit", `Edit reminder ${x.text}`, () => editReminder(li, x), { class: "icon-btn" }),
+      iconBtn("x", `Cancel reminder ${x.text}`, () => cancelReminder(x), { class: "icon-btn" })));
+    return li;
+  }, "No upcoming reminders.");
+}
+
+function editReminder(li, x) {
+  const text = h("input", { type: "text", value: x.text, maxlength: 500, "aria-label": "Reminder text" });
+  const due = h("input", { type: "datetime-local", value: localInput(new Date(x.due_at)), "aria-label": "When" });
+  const form = h("form", { class: "item-edit" }, text, due,
+    h("div", { class: "form-row" },
+      h("button", { type: "button", class: "btn small", text: "Cancel", onclick: () => renderReminders() }),
+      h("button", { type: "submit", class: "btn primary small", text: "Save" })));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    try {
+      Object.assign(x, await api.editReminder(x.id, { text: text.value.trim(), due_at: due.value }));
+      renderReminders();   // closes the editor
+      toast("Reminder updated", { type: "ok", timeout: 1500 });
+    } catch (err) { toast(err.message, { type: "error" }); }
+  });
+  form.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); renderReminders(); } });
+  li.replaceChildren(form);
+  text.focus();
+}
+
+function cancelReminder(x) {
+  undoable({
+    message: `Reminder cancelled: “${x.text}”`,
+    hide: () => { hidden.reminders.add(x.id); renderReminders(); },
+    restore: () => { hidden.reminders.delete(x.id); renderReminders(); },
+    commit: async () => { await api.cancelReminder(x.id); hidden.reminders.delete(x.id); reminders = reminders.filter((r) => r.id !== x.id); },
+  });
+}
+
+function renderNotes() {
+  const q = $("noteSearch").value.trim().toLowerCase();
+  const all = notes.filter((x) => !hidden.notes.has(x.id));
+  const list = q ? all.filter((x) => x.text.toLowerCase().includes(q)) : all;
+  $("noteCount").textContent = all.length ? String(all.length) : "";
+  renderList($("noteList"), list, (x) => {
+    const li = h("li", { class: "item", dataset: { id: x.id } });
+    li.append(h("div", { class: "item-main" }, h("p", { class: "item-text", text: x.text }),
+      h("small", { text: fmtDay(x.created_at) })),
+    itemActions(
+      iconBtn("copy", "Copy note", () => copyText(x.text, "Note copied"), { class: "icon-btn" }),
+      iconBtn("edit", "Edit note", () => editNote(li, x), { class: "icon-btn" }),
+      iconBtn("trash", "Delete note", () => deleteNote(x), { class: "icon-btn" })));
+    return li;
+  }, q ? "No notes match your search." : "No notes yet. Write one above, or say “note karo…”.");
+}
+
+function editNote(li, x) {
+  const area = h("textarea", { rows: 3, maxlength: 4000, "aria-label": "Edit note" });
+  area.value = x.text;
+  const save = async () => {
+    const text = area.value.trim();
+    if (!text) return;
+    try {
+      x.text = (await api.editNote(x.id, text)).text;
+      renderNotes();   // closes the editor
+      toast("Note saved", { type: "ok", timeout: 1500 });
+    }
+    catch (err) { toast(err.message, { type: "error" }); }
+  };
+  area.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
+    if (e.key === "Escape") { e.stopPropagation(); renderNotes(); }
+  });
+  li.replaceChildren(h("div", { class: "item-edit" }, area, h("div", { class: "form-row" },
+    h("button", { type: "button", class: "btn small", text: "Cancel", onclick: () => renderNotes() }),
+    h("button", { type: "button", class: "btn primary small", text: "Save", onclick: save }))));
+  area.focus();
+}
+
+function deleteNote(x) {
+  undoable({
+    message: "Note deleted",
+    hide: () => { hidden.notes.add(x.id); renderNotes(); },
+    restore: () => { hidden.notes.delete(x.id); renderNotes(); },
+    commit: async () => { await api.deleteNote(x.id); hidden.notes.delete(x.id); notes = notes.filter((n) => n.id !== x.id); },
+  });
+}
+
+function bindPersonal() {
+  $("reminderDue").value = defaultDue();
+  $("reminderForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = $("reminderText").value.trim();
+    if (!text) return;
+    try {
+      const r = await api.addReminder(text, $("reminderDue").value);
+      toast(`Reminder set for ${fmtDue(r.due_at)}`, { type: "ok" });
+      $("reminderText").value = "";
+      $("reminderDue").value = defaultDue();
+      refreshPersonal();
+    } catch (err) { toast(err.message, { type: "error" }); }
+  });
+  const addNote = async () => {
+    const text = $("noteText").value.trim();
+    if (!text) { $("noteText").focus(); return; }
+    try { await api.addNote(text); $("noteText").value = ""; toast("Note saved", { type: "ok", timeout: 1500 }); refreshPersonal(); }
+    catch (err) { toast(err.message, { type: "error" }); }
+  };
+  $("noteForm").addEventListener("submit", (e) => { e.preventDefault(); addNote(); });
+  $("noteText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); addNote(); } });
+  $("noteSearch").addEventListener("input", renderNotes);
 }
 
 // ------------------------------------------------------------------ settings
@@ -149,8 +286,10 @@ function bindSettings() {
     emit("preview", { lang, voice: $(lang === "hi" ? "voiceHi" : "voiceEn").value });
   }));
   $("clearData").addEventListener("click", async () => {
-    if (!confirm("Delete ALL chats, notes and reminders? Documents are kept. This cannot be undone.")) return;
-    const docs = confirm("Also delete all uploaded documents?");
+    const r = await ask({ title: "Clear all data?", body: "This deletes all chats, notes and reminders. It can't be undone.",
+      confirm: "Delete everything", danger: true, check: "Also delete my uploaded documents" });
+    if (!r.ok) return;
+    const docs = r.checked;
     try {
       await api.clearAll(docs);
       try { localStorage.removeItem("saathi.feedback"); sessionStorage.clear(); } catch { /* ignore */ }
@@ -225,6 +364,7 @@ export function init() {
   drop.addEventListener("dragleave", () => drop.classList.remove("over"));
   drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); upload(e.dataTransfer.files); });
   bindSettings();
+  bindPersonal();
   syncSettingsForm();
   app.drawer = { open, close, select };
 }

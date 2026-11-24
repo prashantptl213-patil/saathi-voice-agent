@@ -79,9 +79,12 @@ data/               runtime data, not in git except data/docs/about-me.md
 | GET, POST | `/api/conversations` | List or create chats |
 | PATCH, DELETE | `/api/conversations/{id}` | Rename/pin or delete a chat |
 | GET | `/api/conversations/{id}/messages?before=&limit=` | Message history (paged) |
+| DELETE | `/api/conversations/{id}/messages/{mid}` | Delete a message (your message also deletes its reply) |
+| GET | `/api/conversations/{id}/export` | Download the chat as Markdown |
 | GET, POST | `/api/docs` | List or upload documents |
 | DELETE | `/api/docs/{name}` | Remove a document |
-| GET | `/api/notes`, `/api/reminders` | Notes and pending reminders |
+| GET, POST | `/api/notes`, `/api/reminders` | Notes and pending reminders; add one (`{text}`, `{text, due_at}`) |
+| PATCH | `/api/notes/{id}`, `/api/reminders/{id}` | Edit a note's text, or a reminder's text and time |
 | DELETE | `/api/notes/{id}`, `/api/reminders/{id}` | Delete a note or cancel a reminder |
 | DELETE | `/api/data[?docs=true]` | Clear all chats, notes and reminders (and optionally docs) |
 | GET, POST | `/login`, `/logout` | Only when `APP_PASSWORD` is set |
@@ -89,7 +92,8 @@ data/               runtime data, not in git except data/docs/about-me.md
 ## WebSocket protocol (`/ws`)
 
 - **Client → server**: binary Float32 PCM at 16 kHz (one voice turn), or JSON messages: `text`, `interrupt`, `bind`,
-  `settings`, `regenerate`, `preview`, `replay`, `latency`, `reset`, `ping`.
+  `settings`, `regenerate`, `edit` (`message_id`, `text`: replace that message and everything after it), `preview`,
+  `replay`, `latency`, `reset`, `ping`, `action_result` (voice actions).
 - **Server → client**: JSON events (`hello`, `status`, `transcript`, `assistant_delta`, `tool`, `tool_result`,
   `assistant_done`, `reminder`, `error`, …) and binary audio frames.
 - **Audio frame**: a 16-byte header `<IIIBBH` (turn, seq, sample rate, kind, flags, reserved) followed by int16 PCM.

@@ -25,8 +25,6 @@
   <script defer src="https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.29/dist/bundle.min.js"></script>
 </head>
 <body>
-  <div class="banner" id="banner" role="status" hidden></div>
-
   <div class="app" id="app">
     <!-- ============ left sidebar: conversations ============ -->
     <aside class="sidebar" id="sidebar" aria-label="Conversations">
@@ -46,15 +44,17 @@
         <button class="icon-btn" id="sbOpen" type="button" aria-label="Open sidebar" title="Conversations"><svg class="i"><use href="#i-menu"/></svg></button>
         <div class="who">
           <span class="avatar" aria-hidden="true" id="avatarLetter">S</span>
-          <div>
-            <h1 id="assistantName">Saathi</h1>
-            <div class="conn"><i class="dot wait" id="connDot"></i><span id="connText">Connecting…</span></div>
+          <div class="who-text">
+            <h1 id="chatTitle" title="New chat">New chat</h1>
+            <div class="conn"><i class="dot wait" id="connDot"></i><span id="connText">Connecting…</span>
+              <span class="conn-extra"><span class="sep" aria-hidden="true">·</span><span id="assistantName">Saathi</span>
+              <span class="sep" aria-hidden="true">·</span><span class="model" id="modelBadge" title="Gemini model">…</span></span></div>
           </div>
+          <button class="icon-btn more" id="chatMenuBtn" type="button" aria-label="Chat options" title="Chat options" aria-haspopup="menu" aria-expanded="false"><svg class="i"><use href="#i-more"/></svg></button>
         </div>
-        <span class="badge" id="modelBadge" title="Gemini model">…</span>
         <div class="spacer"></div>
         <label class="sr-only" for="langMode">Language</label>
-        <select class="select" id="langMode" title="Speech language">
+        <select class="select lang" id="langMode" title="Speech language">
           <option value="auto">Auto</option>
           <option value="en">English</option>
           <option value="hi">हिंदी / Hinglish</option>
@@ -63,6 +63,7 @@
         <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode" title="Theme"><svg class="i"><use href="#i-moon"/></svg></button>
         <button class="icon-btn" id="drawerBtn" type="button" aria-label="Open panel: documents, notes, settings, latency" aria-expanded="false" title="Panel"><svg class="i"><use href="#i-panel"/></svg></button>
       </header>
+      <div class="banner" id="banner" role="status" hidden></div>
 
       <section class="messages" id="messages" aria-label="Conversation">
         <div class="empty" id="empty">
@@ -96,7 +97,7 @@
           </div>
           <button class="send" id="sendBtn" type="submit" aria-label="Send message" disabled><svg class="i"><use href="#i-up"/></svg></button>
         </form>
-        <div class="hint-row"><kbd>Enter</kbd> send · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line · <kbd>Space</kbd> hold to talk (push-to-talk) · <kbd>Esc</kbd> stop</div>
+        <div class="hint-row">Saathi can make mistakes; check important info. <button type="button" class="linkish" id="shortcutsLink">Keyboard shortcuts</button></div>
       </footer>
     </main>
 
@@ -123,16 +124,36 @@
       </div>
 
       <div class="panel" role="tabpanel" id="panel-personal" aria-labelledby="tab-personal" hidden>
-        <h3>Upcoming reminders</h3>
-        <p class="hint" id="reminderHint">Reminders ring only while Saathi is open in a browser tab or the app. If it's closed, they ring the next time you open it.</p>
-        <ul class="list" id="reminderList"></ul>
-        <h3>Notes</h3>
-        <ul class="list" id="noteList"></ul>
-        <p class="hint">Say “remind me in 10 minutes to call mom” or “ek note save karo…”</p>
+        <section class="card-sec" aria-labelledby="remHead">
+          <div class="sec-head"><h3 id="remHead">Reminders <span class="count" id="reminderCount"></span></h3></div>
+          <form class="add-form" id="reminderForm" autocomplete="off">
+            <label class="sr-only" for="reminderText">Reminder</label>
+            <input id="reminderText" type="text" maxlength="500" placeholder="Remind me to…" required />
+            <div class="form-row">
+              <label class="sr-only" for="reminderDue">When</label>
+              <input id="reminderDue" type="datetime-local" required />
+              <button class="btn primary small" type="submit"><svg class="i"><use href="#i-plus"/></svg>Add</button>
+            </div>
+          </form>
+          <ul class="list" id="reminderList"></ul>
+          <p class="hint" id="reminderHint">Reminders ring while Saathi is open in a tab or the app. If it's closed, they ring the next time you open it.</p>
+        </section>
+        <section class="card-sec" aria-labelledby="noteHead">
+          <div class="sec-head"><h3 id="noteHead">Notes <span class="count" id="noteCount"></span></h3></div>
+          <form class="add-form" id="noteForm" autocomplete="off">
+            <label class="sr-only" for="noteText">New note</label>
+            <textarea id="noteText" rows="2" maxlength="4000" placeholder="Write a note…"></textarea>
+            <div class="form-row"><span class="hint">Ctrl+Enter to save</span><button class="btn primary small" type="submit"><svg class="i"><use href="#i-plus"/></svg>Save note</button></div>
+          </form>
+          <label class="sr-only" for="noteSearch">Search notes</label>
+          <input class="search-input" id="noteSearch" type="search" placeholder="Search notes" />
+          <ul class="list" id="noteList"></ul>
+          <p class="hint">You can also say “remind me in 10 minutes to call mom” or “ek note save karo…”</p>
+        </section>
       </div>
 
       <div class="panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
-        <h3>Voice</h3>
+        <section class="card-sec"><h3>Voice</h3>
         <label class="field"><span>English voice</span>
           <div class="row"><select id="voiceEn"></select><button class="btn small" type="button" data-preview="en">▶ Preview</button></div></label>
         <label class="field"><span>Hindi voice</span>
@@ -140,7 +161,7 @@
         <label class="field"><span>Speed <small id="speedVal"></small></span><input type="range" id="speed" min="0.7" max="1.4" step="0.05" /></label>
         <label class="check"><input type="checkbox" id="muteSetting" /> Mute voice (text-only replies)</label>
 
-        <h3>Listening</h3>
+        </section><section class="card-sec"><h3>Listening</h3>
         <label class="field"><span>Language mode</span>
           <select id="langModeSetting"><option value="auto">Auto (English ⇄ Hindi/Hinglish)</option><option value="en">English</option><option value="hi">Hindi / Hinglish</option></select></label>
         <label class="field"><span>VAD sensitivity <small id="vadPosVal"></small></span>
@@ -152,14 +173,15 @@
         <label class="check"><input type="checkbox" id="echoGuard" /> Echo guard: need clearer speech to interrupt when no headphones are detected</label>
         <label class="field"><span>Speech-to-text engine</span><select id="sttEngine"></select></label>
 
-        <h3>Model</h3>
+        </section><section class="card-sec"><h3>Model</h3>
         <label class="field"><span>Gemini model</span><select id="model"></select></label>
         <label class="field"><span>Thinking level</span><select id="thinking"></select></label>
 
-        <h3>Appearance &amp; data</h3>
+        </section><section class="card-sec"><h3>Appearance &amp; data</h3>
         <label class="field"><span>Theme</span><select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
         <button class="btn danger" type="button" id="clearData">Clear all data…</button>
         <p class="hint" id="healthInfo"></p>
+        </section>
       </div>
 
       <div class="panel" role="tabpanel" id="panel-latency" aria-labelledby="tab-latency" hidden>
@@ -208,7 +230,34 @@
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/></symbol>
     <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></symbol>
+    <symbol id="i-unpin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8M4 4l16 16"/></symbol>
   </svg>
+
+  <!-- confirm / input dialog (static/js/ui.js) -->
+  <dialog class="ask" id="askDialog" aria-labelledby="askTitle"><form method="dialog" class="ask-body"></form></dialog>
+
+  <!-- keyboard shortcuts ("?") -->
+  <dialog class="ask" id="shortcutsDialog" aria-labelledby="scTitle">
+    <div class="ask-body">
+      <h2 id="scTitle">Keyboard shortcuts</h2>
+      <dl class="shortcuts">
+        <dt><kbd>Enter</kbd></dt><dd>Send message</dd>
+        <dt><kbd>Shift</kbd> + <kbd>Enter</kbd></dt><dd>New line</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Stop the reply, close a panel</dd>
+        <dt><kbd>Space</kbd> (hold)</dt><dd>Talk, in push-to-talk mode</dd>
+        <dt><kbd>Ctrl</kbd> + <kbd>K</kbd></dt><dd>Search chats</dd>
+        <dt><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd></dt><dd>New chat</dd>
+        <dt><kbd>/</kbd></dt><dd>Type a message</dd>
+        <dt><kbd>?</kbd></dt><dd>This list</dd>
+        <dt>Message ⋯ / Edit</dt><dd><kbd>Ctrl</kbd> + <kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels</dd>
+      </dl>
+      <div class="ask-actions"><button type="button" class="btn primary" id="shortcutsClose">Done</button></div>
+    </div>
+  </dialog>
 
   <!-- microphone permission: first-run explainer and "blocked" help (static/js/pwa.js) -->
   <dialog class="perm" id="permDialog" aria-labelledby="permTitle">

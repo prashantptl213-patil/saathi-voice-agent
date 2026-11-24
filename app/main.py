@@ -15,12 +15,13 @@ import json
 import logging
 import threading
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, persist, pwa, security
@@ -567,6 +568,24 @@ async def ws_endpoint(ws: WebSocket) -> None:
                             conv_store.last_turns(s.conversation_id, settings.max_history_turns))
                         s.conv.drop_last_exchange()
                         s.start_turn(text=u["text"], regenerate=True)
+            elif kind == "edit" and str(data.get("text", "")).strip():
+                # edit one of your messages and resend it: everything from that message on is replaced
+                if s.conversation_id and s.turns.hit("turn"):
+                    s.cancel()
+                    if s.task:
+                        await asyncio.gather(s.task, return_exceptions=True)
+                    try:
+                        mid = int(data.get("message_id"))
+                    except (TypeError, ValueError):
+                        continue
+                    m = conv_store.get_message(s.conversation_id, mid)
+                    if not m or m["role"] != "user":
+                        await s.send({"type": "error", "text": "That message can't be edited."})
+                        continue
+                    conv_store.truncate_from(s.conversation_id, mid)
+                    s.conv = Conversation.from_messages(
+                        conv_store.last_turns(s.conversation_id, settings.max_history_turns))
+                    s.start_turn(text=str(data["text"]).strip()[:4000])
             elif kind == "preview":
                 asyncio.create_task(s.preview(data.get("lang", "en"), data.get("voice"), data.get("text")))
             elif kind == "replay" and str(data.get("text", "")).strip():
@@ -712,6 +731,33 @@ async def conversation_messages(cid: str, before: int | None = None, limit: int 
     return {"messages": msgs, "has_more": len(msgs) == limit}
 
 
+def _rebind(cid: str) -> None:
+    """Rebuild Gemini's context for sessions showing this chat after its messages changed."""
+    for s in sessions:
+        if s.conversation_id == cid and not (s.task and not s.task.done()):   # never interrupt a reply
+            s.conv = Conversation.from_messages(conv_store.last_turns(cid, settings.max_history_turns))
+
+
+@app.delete("/api/conversations/{cid}/messages/{mid}")
+async def delete_message(cid: str, mid: int):
+    ids = conv_store.delete_message(cid, mid)
+    if not ids:
+        raise HTTPException(404, "not found")
+    _rebind(cid)
+    return {"deleted": ids}
+
+
+@app.get("/api/conversations/{cid}/export")
+async def export_conversation(cid: str):
+    md = conv_store.export_markdown(cid, settings.assistant_name)
+    if md is None:
+        raise HTTPException(404, "not found")
+    title = conv_store.get(cid)["title"]
+    safe = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in title).strip()[:60] or "chat"
+    return PlainTextResponse(md, media_type="text/markdown; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="{safe}.md"'})
+
+
 @app.delete("/api/data")
 async def clear_all_data(docs: bool = False):
     conv_store.clear_all()
@@ -763,6 +809,29 @@ async def notes():
     return {"notes": store.list_notes(50)}
 
 
+def _note_text(body: dict) -> str:
+    text = str(body.get("text") or "").strip()
+    if not text:
+        raise HTTPException(400, "Note text is empty")
+    if len(text) > 4000:
+        raise HTTPException(400, "Note is too long (max 4000 characters)")
+    return text
+
+
+@app.post("/api/notes")
+async def add_note(body: dict = Body(...)):
+    nid = store.add_note(_note_text(body), now_local())
+    return store.get_note(nid)
+
+
+@app.patch("/api/notes/{nid}")
+async def edit_note(nid: int, body: dict = Body(...)):
+    n = store.update_note(nid, _note_text(body))
+    if not n:
+        raise HTTPException(404, "not found")
+    return n
+
+
 @app.delete("/api/notes/{nid}")
 async def delete_note(nid: int):
     if not store.delete_note(nid):
@@ -773,6 +842,42 @@ async def delete_note(nid: int):
 @app.get("/api/reminders")
 async def reminders():
     return {"reminders": store.list_reminders()}
+
+
+def _reminder_due(value) -> datetime:
+    """A local date-time from the form ("2026-11-24T18:30"), in the user's time zone, in the future."""
+    from zoneinfo import ZoneInfo
+
+    try:
+        due = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Pick a valid date and time") from None
+    if due.tzinfo is None:
+        due = due.replace(tzinfo=ZoneInfo(settings.timezone))
+    if due <= now_local():
+        raise HTTPException(400, "Pick a time in the future")
+    return due
+
+
+@app.post("/api/reminders")
+async def add_reminder(body: dict = Body(...)):
+    text = str(body.get("text") or "").strip()[:500]
+    if not text:
+        raise HTTPException(400, "Reminder text is empty")
+    rid = store.add_reminder(text, _reminder_due(body.get("due_at")), now_local())
+    return store.get_reminder(rid)
+
+
+@app.patch("/api/reminders/{rid}")
+async def edit_reminder(rid: int, body: dict = Body(...)):
+    text = str(body["text"]).strip()[:500] if body.get("text") is not None else None
+    if text == "":
+        raise HTTPException(400, "Reminder text is empty")
+    due = _reminder_due(body["due_at"]) if body.get("due_at") else None
+    r = store.update_reminder(rid, text, due)
+    if not r:
+        raise HTTPException(404, "not found")
+    return r
 
 
 @app.delete("/api/reminders/{rid}")

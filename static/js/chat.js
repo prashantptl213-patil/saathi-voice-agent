@@ -1,7 +1,8 @@
 // Message list: rendering, streaming, smart auto-scroll, lazy loading, chips and actions.
 import { $, h, icon, iconBtn, fmtTime, fmtFull, reducedMotion } from "./dom.js";
 import { renderMarkdown } from "./markdown.js";
-import { emit, getMap, setMapItem } from "./state.js";
+import { app, emit, getMap, setMapItem } from "./state.js";
+import { copyText, moreButton } from "./ui.js";
 
 const scroller = () => $("messages");
 const list = () => $("msgList");
@@ -57,6 +58,12 @@ export function clear() {
   updateEmpty();
 }
 
+/** After removing messages: empty state + which reply is the latest. */
+export function relayout() {
+  updateEmpty();
+  markLast();
+}
+
 export function updateEmpty() {
   const empty = !list().children.length;
   $("empty").hidden = !empty;
@@ -73,17 +80,61 @@ function timeEl(iso) {
   return h("time", { datetime: iso || new Date().toISOString(), title: fmtFull(iso), text: fmtTime(iso) });
 }
 
+const LANG_NAME = { hi: "Hindi", en: "English" };
+
 export function userMessage(m) {
   const meta = m.meta || {};
   const stt = meta.stt || {};
   const raw = m.raw_text || m.text;
+  const metaRow = h("div", { class: "meta" });
   const el = h("article", { class: "msg user", dataset: { id: m.id || "" } },
-    h("div", { class: "body" },
-      h("div", { class: "bubble", text: raw }),
-      h("div", { class: "meta" },
-        stt.engine ? h("span", { class: "stt-tag", title: `STT ${stt.engine}, ${stt.stt_ms} ms`, text: `${stt.engine} · ${meta.lang || ""}` }) : null,
-        timeEl(m.created_at))));
+    h("div", { class: "body" }, h("div", { class: "bubble", text: raw }), metaRow));
+  el._raw = raw;
+  if (stt.engine) {
+    const tag = h("span", { class: "voice-tag", title: `Spoken · ${stt.engine}${stt.stt_ms ? `, ${stt.stt_ms} ms` : ""}` });
+    tag.append(icon("mic"), h("span", { text: LANG_NAME[meta.lang] || "Voice" }));
+    metaRow.append(tag);
+  }
+  metaRow.append(timeEl(m.created_at), h("div", { class: "actions" },
+    iconBtn("copy", "Copy message", () => copyText(el._raw)),
+    iconBtn("edit", "Edit and resend", () => startEdit(el)),
+    iconBtn("trash", "Delete message", () => emit("delete-message", el))));
   return el;
+}
+
+/** Inline editor for one of your messages: Save & send replaces this message and everything after it. */
+export function startEdit(el) {
+  if (el.classList.contains("editing")) return;
+  if (!el.dataset.id) { emit("toast", { msg: "This message is still being saved. Try again in a moment.", type: "info" }); return; }
+  if (app.generating) { emit("toast", { msg: "Wait for the reply to finish (or press Esc), then edit.", type: "info" }); return; }
+  const bubble = el.querySelector(".bubble");
+  const area = h("textarea", { class: "edit-area", rows: 1, "aria-label": "Edit message" });
+  area.value = el._raw || bubble.textContent;
+  const later = el.nextElementSibling ? " Replies after it will be replaced." : "";
+  const box = h("div", { class: "editor" }, area,
+    h("div", { class: "editor-row" },
+      h("span", { class: "hint", text: `Ctrl+Enter to send · Esc to cancel.${later}` }),
+      h("button", { type: "button", class: "btn small", text: "Cancel", onclick: () => close() }),
+      h("button", { type: "button", class: "btn primary small", text: "Save & send", onclick: () => save() })));
+  el.classList.add("editing");
+  bubble.replaceWith(box);
+  const grow = () => { area.style.height = "auto"; area.style.height = Math.min(area.scrollHeight, 260) + "px"; };
+  area.addEventListener("input", grow);
+  area.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); save(); }
+  });
+  grow();
+  area.focus();
+  area.setSelectionRange(area.value.length, area.value.length);
+  function close() { el.classList.remove("editing"); box.replaceWith(bubble); }
+  function save() {
+    const text = area.value.trim();
+    if (!text) return;
+    if (text === (el._raw || "").trim()) { close(); return; }
+    close();
+    emit("edit-message", { el, text });
+  }
 }
 
 export function assistantMessage(m = {}) {
@@ -179,8 +230,8 @@ export function finishMeta(el, id, createdAt, latency, e2e) {
   meta.innerHTML = "";
   const actions = h("div", { class: "actions" });
   actions.append(
-    iconBtn("copy", "Copy message", () => { navigator.clipboard.writeText(el._raw || ""); emit("toast", { msg: "Copied", type: "ok", timeout: 1500 }); }),
-    iconBtn("play", "Replay audio", () => emit("replay", el)),
+    iconBtn("copy", "Copy reply", () => copyText(el._raw || "")),
+    iconBtn("play", "Read aloud", () => emit("replay", el)),
     iconBtn("redo", "Regenerate reply", () => emit("regenerate", el), { class: "regen" }),
   );
   const fb = getMap(FEEDBACK)[id];
@@ -193,7 +244,13 @@ export function finishMeta(el, id, createdAt, latency, e2e) {
     up.setAttribute("aria-pressed", String(next === "up"));
     down.setAttribute("aria-pressed", String(next === "down"));
   }
-  actions.append(up, down);
+  actions.append(up, down, moreButton("More options", () => [
+    { label: "Copy", icon: "copy", run: () => copyText(el._raw || "") },
+    { label: "Read aloud", icon: "play", run: () => emit("replay", el) },
+    { label: "Regenerate", icon: "redo", run: () => emit("regenerate", el), disabled: el !== lastAssistant() },
+    "sep",
+    { label: "Delete reply", icon: "trash", danger: true, run: () => emit("delete-message", el), disabled: !el.dataset.id },
+  ]));
   meta.append(timeEl(createdAt), actions);
   if (latency && Object.keys(latency).length) meta.append(latencyDetails(latency, e2e));
   markLast();

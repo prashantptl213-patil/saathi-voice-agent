@@ -56,6 +56,17 @@ class Store:
                 rows = c.execute("SELECT * FROM notes ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
             return [dict(r) for r in rows]
 
+    def get_note(self, note_id: int) -> dict | None:
+        with self._conn() as c:
+            r = c.execute("SELECT * FROM notes WHERE id = ?", (note_id,)).fetchone()
+            return dict(r) if r else None
+
+    def update_note(self, note_id: int, text: str) -> dict | None:
+        with self._lock, self._conn() as c:
+            if c.execute("UPDATE notes SET text = ? WHERE id = ?", (text, note_id)).rowcount == 0:
+                return None
+        return self.get_note(note_id)
+
     def delete_note(self, note_id: int) -> bool:
         with self._lock, self._conn() as c:
             return c.execute("DELETE FROM notes WHERE id = ?", (note_id,)).rowcount > 0
@@ -76,6 +87,28 @@ class Store:
                 q += " WHERE status = 'pending'"
             q += " ORDER BY due_at"
             return [dict(r) for r in c.execute(q).fetchall()]
+
+    def get_reminder(self, rid: int) -> dict | None:
+        with self._conn() as c:
+            r = c.execute("SELECT * FROM reminders WHERE id = ?", (rid,)).fetchone()
+            return dict(r) if r else None
+
+    def update_reminder(self, rid: int, text: str | None = None, due: datetime | None = None) -> dict | None:
+        """Change a pending reminder's text and/or time."""
+        sets, args = [], []
+        if text is not None:
+            sets.append("text = ?")
+            args.append(text)
+        if due is not None:
+            sets.append("due_at = ?")
+            args.append(due.isoformat())
+        if sets:
+            with self._lock, self._conn() as c:
+                n = c.execute(f"UPDATE reminders SET {', '.join(sets)} WHERE id = ? AND status = 'pending'",
+                              (*args, rid)).rowcount
+                if n == 0:
+                    return None
+        return self.get_reminder(rid)
 
     def cancel_reminder(self, rid: int) -> bool:
         with self._lock, self._conn() as c:

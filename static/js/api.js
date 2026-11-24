@@ -1,6 +1,6 @@
 // REST helpers.
 async function req(method, url, body, isForm = false) {
-  const opts = { method, headers: {} };
+  const opts = { method, headers: {}, keepalive: method === "DELETE" };  // deletes finish even if the page closes
   if (body !== undefined) {
     if (isForm) opts.body = body;
     else { opts.body = JSON.stringify(body); opts.headers["Content-Type"] = "application/json"; }
@@ -27,9 +27,15 @@ export const api = {
   docs: () => req("GET", "/api/docs"),
   uploadDocs: (files) => { const fd = new FormData(); for (const f of files) fd.append("files", f); return req("POST", "/api/docs", fd, true); },
   deleteDoc: (name) => req("DELETE", `/api/docs/${encodeURIComponent(name)}`),
+  deleteMessage: (cid, mid) => req("DELETE", `/api/conversations/${cid}/messages/${mid}`),
+  exportUrl: (cid) => `/api/conversations/${cid}/export`,
   notes: () => req("GET", "/api/notes"),
+  addNote: (text) => req("POST", "/api/notes", { text }),
+  editNote: (id, text) => req("PATCH", `/api/notes/${id}`, { text }),
   deleteNote: (id) => req("DELETE", `/api/notes/${id}`),
   reminders: () => req("GET", "/api/reminders"),
+  addReminder: (text, due_at) => req("POST", "/api/reminders", { text, due_at }),
+  editReminder: (id, patch) => req("PATCH", `/api/reminders/${id}`, patch),
   cancelReminder: (id) => req("DELETE", `/api/reminders/${id}`),
   clearAll: (docs = false) => req("DELETE", `/api/data${docs ? "?docs=true" : ""}`),
 };

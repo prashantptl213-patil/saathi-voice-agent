@@ -1,9 +1,10 @@
 // Conversation sidebar: grouped list (Pinned / Today / Yesterday / Last 7 days / Older), search,
 // rename, pin, delete.
 import { api } from "./api.js";
-import { $, h, icon, iconBtn, debounce } from "./dom.js";
+import { $, h, icon, debounce } from "./dom.js";
 import { app, emit } from "./state.js";
 import { toast } from "./toast.js";
+import { moreButton, undoable } from "./ui.js";
 
 let items = [];
 let query = "";
@@ -63,16 +64,42 @@ function row(c) {
   const open = h("button", { type: "button", class: "conv-open", title: c.title, "aria-current": c.id === app.conversationId ? "page" : null,
     onclick: () => emit("open-conversation", c.id) }, c.title);
   if (c.pinned) { const p = h("span", { class: "pin-mark", title: "Pinned" }); p.append(icon("pin")); open.append(p); }
-  const actions = h("div", { class: "conv-actions" },
-    iconBtn("pin", c.pinned ? "Unpin chat" : "Pin chat", () => setPinned(c, !c.pinned), { class: "icon-btn" }),
-    iconBtn("edit", "Rename chat", () => rename(el, c), { class: "icon-btn" }),
-    iconBtn("trash", "Delete chat", () => remove(c), { class: "icon-btn" }));
+  const actions = h("div", { class: "conv-actions" }, moreButton(`Options for ${c.title}`, () => chatMenu(c, el)));
   el.append(open, actions);
   return el;
 }
 
+/** Menu items for one chat; also used by the header's chat menu. */
+export function chatMenu(c, rowEl = null) {
+  return [
+    { label: "Rename", icon: "edit", run: () => (rowEl ? rename(rowEl, c) : emit("rename-chat", c)) },
+    { label: c.pinned ? "Unpin" : "Pin to top", icon: c.pinned ? "unpin" : "pin", run: () => setPinned(c, !c.pinned) },
+    { label: "Export as Markdown", icon: "download", run: () => exportChat(c) },
+    "sep",
+    { label: "Delete chat", icon: "trash", danger: true, run: () => remove(c) },
+  ];
+}
+
+export function exportChat(c) {
+  const a = h("a", { href: api.exportUrl(c.id), download: "" });
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+export function get(id) { return items.find((x) => x.id === id) || null; }
+
+export async function renameTo(c, title) {
+  try { upsert(await api.updateConversation(c.id, { title })); emit("conversation-renamed", { id: c.id, title }); }
+  catch (e) { toast("Rename failed: " + e.message, { type: "error" }); }
+}
+
 async function setPinned(c, pinned) {
-  try { upsert(await api.updateConversation(c.id, { pinned })); await refresh(); } catch (e) { toast("Could not update chat: " + e.message, { type: "error" }); }
+  try {
+    upsert(await api.updateConversation(c.id, { pinned }));
+    await refresh();
+    toast(pinned ? "Pinned to the top" : "Unpinned", { type: "ok", timeout: 1500 });
+  } catch (e) { toast("Could not update chat: " + e.message, { type: "error" }); }
 }
 
 function rename(el, c) {
@@ -86,24 +113,21 @@ function rename(el, c) {
     if (done) return;
     done = true;
     const title = input.value.trim();
-    if (save && title && title !== c.title) {
-      try { upsert(await api.updateConversation(c.id, { title })); emit("conversation-renamed", { id: c.id, title }); return; }
-      catch (e) { toast("Rename failed: " + e.message, { type: "error" }); }
-    }
+    if (save && title && title !== c.title) { await renameTo(c, title); return; }
     render();
   };
   input.addEventListener("keydown", (e) => { if (e.key === "Enter") finish(true); if (e.key === "Escape") finish(false); });
   input.addEventListener("blur", () => finish(true));
 }
 
-async function remove(c) {
-  if (!confirm(`Delete “${c.title}”? This cannot be undone.`)) return;
-  try {
-    await api.deleteConversation(c.id);
-    items = items.filter((x) => x.id !== c.id);
-    render();
-    emit("conversation-deleted", c.id);
-  } catch (e) { toast("Delete failed: " + e.message, { type: "error" }); }
+function remove(c) {
+  const index = items.findIndex((x) => x.id === c.id);
+  undoable({
+    message: `Deleted “${c.title}”`,
+    hide: () => { items = items.filter((x) => x.id !== c.id); render(); emit("conversation-deleted", c.id); },
+    restore: () => { if (!items.some((x) => x.id === c.id)) items.splice(Math.max(0, index), 0, c); render(); },
+    commit: () => api.deleteConversation(c.id),
+  });
 }
 
 export function title(id) {

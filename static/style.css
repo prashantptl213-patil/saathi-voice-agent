@@ -342,7 +342,7 @@ input[type=range] { accent-color: var(--accent); }
   .drawer-head::before { content: ""; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; border-radius: 4px;
     background: var(--line-strong); transform: translateX(-50%); }
   .drawer-head { position: relative; padding-top: 16px; }
-  .badge, .hint-row, .header .lang-label { display: none; }
+  .header .lang-label { display: none; }
   .suggest { grid-template-columns: 1fr 1fr; }
   .msg.user .body { max-width: 88%; }
   .msg-inner { padding: 12px 14px 20px; }
@@ -410,10 +410,139 @@ html, body { overflow-x: hidden; overscroll-behavior: none; }
   .composer { flex-wrap: wrap; align-items: center; row-gap: 0; padding: 4px 6px 6px; border-radius: 22px; }
   .composer textarea { order: -1; flex: 1 0 100%; padding: 10px 8px 4px; min-height: 44px; }
   #attachBtn { margin-right: auto; }
-  .banner { left: 8px; right: 8px; transform: none; top: calc(60px + env(safe-area-inset-top)); max-width: none;
-    border-radius: 14px; font-size: 13.5px; justify-content: space-between; }
 }
 
 /* "⚡ local" chip on replies answered by the on-device router */
 .local-chip { font-size: 11.5px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink);
   border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); white-space: nowrap; }
+
+/* =====================================================================================================
+   UI refresh: header with chat title + menu, in-flow status strip, menus, dialogs, message actions,
+   inline editing, notes and reminders cards
+   ===================================================================================================== */
+:root { --ring: color-mix(in srgb, var(--accent) 45%, transparent); }
+
+/* header */
+.header { position: relative; z-index: 6; gap: 4px; background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: saturate(1.4) blur(8px); }
+.header .who { flex: 0 1 auto; gap: 8px; }
+.who-text { min-width: 0; }
+.header h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42vw; cursor: default; }
+.conn { white-space: nowrap; }
+.conn .sep { margin: 0 5px; opacity: .6; }
+.conn .model { font-family: var(--mono); font-size: 11.5px; }
+.select.lang { padding: 6px 8px; font-size: 13px; }
+.icon-btn.more svg.i { width: 18px; height: 18px; }
+
+/* loading / reconnect strip under the header: it never covers the chat */
+.banner { position: relative; top: auto; left: auto; transform: none; z-index: 5; margin: 8px auto 0;
+  width: min(var(--content-w), calc(100% - 28px)); border-radius: 12px; box-shadow: none; justify-content: space-between;
+  padding: 7px 12px; font-size: 13px; }
+.banner > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* popup menu */
+.menu { position: fixed; z-index: 80; min-width: 200px; padding: 6px; border-radius: 12px; background: var(--surface);
+  border: 1px solid var(--line); box-shadow: var(--shadow-lg); animation: pop .12s var(--ease); }
+.menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px;
+  background: none; text-align: left; font-size: 14px; color: var(--text); }
+.menu button:hover, .menu button:focus-visible { background: var(--surface-2); box-shadow: none; }
+.menu button svg.i { width: 17px; height: 17px; color: var(--muted); }
+.menu button.danger, .menu button.danger svg.i { color: var(--bad); }
+.menu button:disabled { opacity: .45; cursor: default; }
+.menu-sep { height: 1px; margin: 5px 4px; background: var(--line); }
+@keyframes pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+
+/* dialogs */
+.ask { border: 1px solid var(--line); border-radius: 18px; padding: 0; width: min(440px, calc(100vw - 32px));
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow-lg); }
+.ask::backdrop { background: var(--scrim); backdrop-filter: blur(2px); }
+.ask-body { padding: 22px 22px 18px; display: flex; flex-direction: column; gap: 12px; margin: 0; }
+.ask-body h2 { margin: 0; font-size: 18px; font-weight: 650; }
+.ask-body p { margin: 0; color: var(--text-2); line-height: 1.5; }
+.ask-input { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); resize: vertical; }
+.ask-input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); border-radius: 10px; }
+.ask-check { margin: 0; }
+.ask-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.ask-actions .btn { min-height: 38px; }
+.btn.danger-solid { background: var(--bad); border-color: transparent; color: #fff; }
+.btn.danger-solid:hover { filter: brightness(1.05); background: var(--bad); }
+.btn svg.i { width: 16px; height: 16px; }
+.shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font-size: 14px; }
+.shortcuts dt { white-space: nowrap; color: var(--text-2); }
+.shortcuts dd { margin: 0; color: var(--text); }
+
+/* messages: actions on both sides, inline editing */
+.msg.user .meta { justify-content: flex-end; }
+.msg .meta .voice-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; padding: 1px 8px 1px 6px;
+  border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.msg .meta .voice-tag svg.i { width: 12px; height: 12px; }
+.msg .actions .more { width: 30px; height: 30px; border-radius: 8px; }
+.msg:not(.last) .actions .regen { display: none; }
+.msg.editing .meta { display: none; }
+.msg.editing .body { width: 100%; max-width: 100%; }
+.editor { width: min(640px, 100%); display: flex; flex-direction: column; gap: 8px; }
+.edit-area { width: 100%; min-height: 44px; resize: none; padding: 10px 14px; border-radius: 16px; line-height: 1.55;
+  border: 1px solid var(--accent); background: var(--surface); box-shadow: 0 0 0 3px var(--ring); }
+.edit-area:focus-visible { box-shadow: 0 0 0 3px var(--ring); border-radius: 16px; }
+.editor-row { display: flex; align-items: center; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.editor-row .hint { margin-right: auto; font-size: 12px; }
+.msg .meta time, details.lat summary { white-space: nowrap; }
+.msg .meta { flex-wrap: wrap; row-gap: 0; }
+@media (hover: none) {   /* touch screens: actions on the latest reply and on any message you tap */
+  .msg .meta time, .msg .meta .actions { display: none; opacity: 1; }
+  .msg.last .meta .actions, .msg.show-actions .meta .actions { display: flex; }
+  .msg.show-actions .meta time { display: inline; }
+  .msg .actions button { width: 36px; height: 36px; }
+  .conv .conv-actions { display: flex; }
+}
+.hint-row .linkish { font-size: 11.5px; }
+
+/* sidebar */
+.conv .conv-actions { padding-right: 2px; }
+.conv .conv-actions .more { width: 30px; height: 30px; border-radius: 8px; }
+.conv .more[aria-expanded="true"] { background: var(--surface-3); }
+.conv:has(.more[aria-expanded="true"]) .conv-actions { display: flex; }
+
+/* drawer sections and items */
+.card-sec { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+.panel .card-sec h3 { margin-top: 0; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; }
+.count { display: inline-block; min-width: 20px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--surface-3);
+  color: var(--text-2); font-size: 11px; letter-spacing: 0; text-align: center; }
+.count:empty { display: none; }
+.add-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.add-form input, .add-form textarea, .item-edit input, .item-edit textarea, .search-input {
+  width: 100%; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); font-size: 14px; resize: vertical; }
+.add-form input:focus-visible, .add-form textarea:focus-visible, .item-edit input:focus-visible, .item-edit textarea:focus-visible,
+.search-input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); border-radius: 10px; }
+.form-row { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.form-row input[type=datetime-local] { flex: 1; min-width: 0; }
+.form-row .hint { margin-right: auto; font-size: 11.5px; }
+.search-input { margin-bottom: 4px; }
+.list li.item { align-items: flex-start; padding: 10px 8px 10px 12px; background: var(--bg-soft); }
+.item-main { flex: 1; min-width: 0; }
+.item-text { margin: 0 0 2px; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); line-height: 1.45; }
+.item-main small.due { color: var(--accent-ink); font-weight: 550; }
+.item-actions { display: flex; margin-top: -4px; opacity: .55; transition: opacity .15s; }
+.item:hover .item-actions, .item:focus-within .item-actions { opacity: 1; }
+.item-actions .icon-btn { width: 32px; height: 32px; }
+.item-actions svg.i { width: 16px; height: 16px; }
+.item-edit { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+@media (hover: none) { .item-actions { opacity: 1; } }
+
+.tabs { gap: 0; padding: 8px; } .tab { padding: 6px 9px; }
+
+/* toast with an action (Undo) */
+.toast .btn.small { padding: 3px 10px; color: var(--accent-ink); border-color: var(--line-strong); font-weight: 650; }
+
+/* phone */
+@media (max-width: 767px) {
+  .conn-extra { display: none; }
+  .header .who { flex: 1 1 auto; min-width: 0; }
+  .header .spacer { display: none; }
+  .header h1 { max-width: none; font-size: 15px; }
+  .header .avatar { display: none; }
+  .select.lang { display: none; }   /* also in Settings, and by voice: "speak in Hindi" */
+  .banner { width: calc(100% - 16px); margin-top: 6px; }
+  .hint-row { display: none; }
+}

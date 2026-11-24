@@ -2,24 +2,36 @@
 
 ## The screen
 
-- **Left sidebar**: *New chat*, search, and your chats grouped as Pinned / Today / Yesterday / Last 7 days / Older.
-  Hover over a chat to pin, rename or delete it. On phones the sidebar slides over the page.
-- **Header**: connection status, current Gemini model, language (Auto / English / हिंदी-Hinglish), voice mode,
-  theme, and the panel button.
-- **Messages**: your messages are on the right, Saathi's on the left.
+- **Left sidebar**: *New chat*, search (<kbd>Ctrl</kbd>+<kbd>K</kbd>), and your chats grouped as Pinned / Today /
+  Yesterday / Last 7 days / Older. Each chat's **⋯** menu has *Rename*, *Pin*, *Export as Markdown* and *Delete*.
+  A deleted chat can be brought back with **Undo** for a few seconds. On phones the sidebar slides over the page.
+- **Header**: the chat's title (double-click to rename) and its **⋯** menu (*New chat*, *Rename*, *Pin*, *Export*,
+  *Delete*, *Keyboard shortcuts*), connection status, Gemini model, language (Auto / English / हिंदी-Hinglish;
+  on phones it's in Settings), voice mode, theme, and the panel button. Model loading and reconnect messages show
+  in a slim bar under the header.
+- **Messages**: your messages are on the right, Saathi's on the left. On a computer, hover over a message to see
+  its actions; on a phone, tap the message.
+  - **Your messages**: *Copy*, *Edit* (change it and press *Save & send*: the replies after it are replaced) and
+    *Delete* (deletes it and its reply).
+  - **Replies**: *Copy*, *Read aloud*, *Regenerate* (latest reply), 👍/👎, and **⋯** → *Delete reply*.
   - Tool chips (for example, 🌦 Weather · Bengaluru ✓) open to show what was looked up.
   - Answers from your documents show citations (📄 file.pdf p.2).
-  - Each reply has ⏱ latency details. Hover over a reply to copy it, replay its audio, regenerate it, or rate it 👍/👎.
+  - Each reply has ⏱ latency details.
 - **Message box**:
   - **Enter** sends, and **Shift+Enter** adds a new line.
   - 📎 adds a file to your documents.
   - The send button turns into **Stop** while Saathi is answering.
 - **Panel**:
   - *Documents* (upload or delete)
-  - *Notes & Reminders*
+  - *Notes & Reminders*: write a note or set a reminder (text + date and time), search notes, and copy, edit or
+    delete each one (deletes can be undone for a few seconds)
   - *Settings*: voices with preview, speed, language, microphone sensitivity, silence timeout, barge-in, echo guard,
     speech engine, Gemini model, theme, and clear all data
   - *Latency* (per-turn timings)
+
+**Keyboard shortcuts** (press <kbd>?</kbd>): <kbd>Enter</kbd> send, <kbd>Shift</kbd>+<kbd>Enter</kbd> new line,
+<kbd>Esc</kbd> stop or close, <kbd>Ctrl</kbd>+<kbd>K</kbd> search chats, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> new chat,
+<kbd>/</kbd> type a message. While editing, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> saves and <kbd>Esc</kbd> cancels.
 
 ## Talking to Saathi
 
