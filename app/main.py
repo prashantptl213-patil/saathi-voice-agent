@@ -27,6 +27,8 @@ from fastapi.staticfiles import StaticFiles
 from . import __version__, persist, pwa, security
 from .actions.engine import engine as actions_engine
 from .actions.layer import ActionSession, Outcome
+from .cards import followups as make_followups
+from .cards import make_card
 from .config import ROOT, settings
 from .conversations import ConversationStore, title_from_text
 from .llm import THINKING_LEVELS, Conversation, QuotaExceeded, agent, list_models
@@ -353,10 +355,12 @@ class Session:
                 return None
             meta = {"lang": lang, "model": model_used, "tools": list(tools.values()),
                     "citations": [c for t in tools.values() for c in t.get("citations", [])],
-                    "latency": dict(tm.marks), "interrupted": interrupted, "error": error}
+                    "latency": dict(tm.marks), "interrupted": interrupted, "error": error,
+                    "followups": [] if interrupted or error else suggestions}
             return conv_store.add_message(cid, "assistant", body, meta=meta)
 
         error = None
+        suggestions: list[str] = []
         try:
             async for ev in gen:
                 if ev["type"] == "text":
@@ -377,6 +381,9 @@ class Session:
                 elif ev["type"] == "tool_result":
                     summ = summarize_tool(ev["name"], tools[ev["call"]]["args"], ev["result"])
                     tools[ev["call"]].update(status="ok" if summ["ok"] else "error", **summ)
+                    card = make_card(ev["name"], tools[ev["call"]]["args"], ev["result"])
+                    if card:
+                        tools[ev["call"]]["card"] = card
                     await self.send({"type": "tool_result", "turn": tid, **tools[ev["call"]]})
                     await self._ui_action(tid, ev["result"])
                 elif ev["type"] == "model":
@@ -390,6 +397,9 @@ class Session:
                 reply.append(fallback)
                 await self.send({"type": "assistant_delta", "turn": tid, "text": fallback})
                 await q.put(fallback)
+            suggestions = make_followups([(t["name"], t["args"]) for t in tools.values() if t.get("status") == "ok"], lang)
+            if suggestions:   # shown while Saathi is still speaking
+                await self.send({"type": "followups", "turn": tid, "items": suggestions})
         except asyncio.CancelledError:
             speaker.cancel()
             save_reply(interrupted=True)
@@ -432,6 +442,9 @@ class Session:
                     "local": True}
             summ = summarize_tool(out.tool, out.args, out.result)
             chip.update(status="ok" if summ["ok"] else "error", **summ)
+            card = make_card(out.tool, out.args, out.result)
+            if card:
+                chip["card"] = card
             await self.send({"type": "tool_result", "turn": tid, **chip})
             chips.append(chip)
         await self.send({"type": "assistant_delta", "turn": tid, "text": display})
@@ -442,8 +455,11 @@ class Session:
         speaker = asyncio.create_task(self._speaker(tid, q, tm, st))
         chunker = SentenceChunker(first_min_words=settings.first_chunk_min_words,
                                   first_max_words=settings.first_chunk_max_words)
+        suggestions = make_followups([(c["name"], c["args"]) for c in chips if c["status"] == "ok"], lang)
+        if suggestions:
+            await self.send({"type": "followups", "turn": tid, "items": suggestions})
         meta = {"lang": lang, "model": "FunctionGemma (local)", "route": "local", "router_ms": out.model_ms,
-                "tools": chips, "citations": [], "error": None}
+                "tools": chips, "citations": [], "error": None, "followups": suggestions}
 
         def save(interrupted: bool) -> dict:
             self.conv.add_exchange(text, display)  # Gemini sees this turn in later context
@@ -756,6 +772,13 @@ async def export_conversation(cid: str):
     safe = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in title).strip()[:60] or "chat"
     return PlainTextResponse(md, media_type="text/markdown; charset=utf-8",
                              headers={"Content-Disposition": f'attachment; filename="{safe}.md"'})
+
+
+@app.get("/api/cricket")
+async def cricket_card(q: str = ""):
+    """Fresh data for a cricket card's refresh (the tool's own 30 s cache keeps this cheap)."""
+    result = await registry.call("get_cricket_scores", {"query": q[:100]})
+    return {"card": make_card("get_cricket_scores", {"query": q[:100]}, result)}
 
 
 @app.delete("/api/data")

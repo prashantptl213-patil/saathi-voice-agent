@@ -16,6 +16,13 @@
   - **Replies**: *Copy*, *Read aloud*, *Regenerate* (latest reply), 👍/👎, and **⋯** → *Delete reply*.
   - Tool chips (for example, 🌦 Weather · Bengaluru ✓) open to show what was looked up.
   - Answers from your documents show citations (📄 file.pdf p.2).
+  - While Saathi works you see what it's doing ("Checking the weather in Pune…"), and the reply's avatar
+    animates while it speaks.
+  - **Cards**: weather shows today plus a 3-day strip; cricket shows a live scorecard that refreshes every 30 s
+    (or tap *Refresh*); a new reminder or note shows a card with *Cancel it* / *Open notes*.
+  - **Follow-ups**: one-tap suggestions under the latest reply ("Tomorrow's weather in Pune?").
+  - **Sound cues**: soft tones when listening starts and stops, when a tool finishes, and for reminders (with a
+    *Snooze 10 min* button). Turn them off in *Settings → Voice*.
   - Each reply has ⏱ latency details.
 - **Message box**:
   - **Enter** sends, and **Shift+Enter** adds a new line.

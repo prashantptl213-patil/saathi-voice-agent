@@ -29,6 +29,7 @@ export const api = {
   deleteDoc: (name) => req("DELETE", `/api/docs/${encodeURIComponent(name)}`),
   deleteMessage: (cid, mid) => req("DELETE", `/api/conversations/${cid}/messages/${mid}`),
   exportUrl: (cid) => `/api/conversations/${cid}/export`,
+  cricket: (q = "") => req("GET", `/api/cricket?q=${encodeURIComponent(q)}`),
   notes: () => req("GET", "/api/notes"),
   addNote: (text) => req("POST", "/api/notes", { text }),
   editNote: (id, text) => req("PATCH", `/api/notes/${id}`, { text }),

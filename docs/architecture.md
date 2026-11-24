@@ -94,7 +94,9 @@ data/               runtime data, not in git except data/docs/about-me.md
 - **Client → server**: binary Float32 PCM at 16 kHz (one voice turn), or JSON messages: `text`, `interrupt`, `bind`,
   `settings`, `regenerate`, `edit` (`message_id`, `text`: replace that message and everything after it), `preview`,
   `replay`, `latency`, `reset`, `ping`, `action_result` (voice actions).
-- **Server → client**: JSON events (`hello`, `status`, `transcript`, `assistant_delta`, `tool`, `tool_result`,
-  `assistant_done`, `reminder`, `error`, …) and binary audio frames.
+- **Server → client**: JSON events (`hello`, `status`, `transcript`, `assistant_delta`, `tool`, `tool_result`
+  (with a `card` for weather, cricket, reminders and notes, see `app/cards.py`), `followups` (one-tap next
+  questions, sent while the reply is spoken), `assistant_done`, `reminder`, `error`, …) and binary audio frames.
+  `GET /api/cricket?q=` refreshes a cricket card.
 - **Audio frame**: a 16-byte header `<IIIBBH` (turn, seq, sample rate, kind, flags, reserved) followed by int16 PCM.
   The kinds are 0 reply, 1 filler, 2 reminder, 3 voice preview. See `app/protocol.py`.

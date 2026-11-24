@@ -2,6 +2,7 @@
 import { api } from "./api.js";
 import { KIND, parseFrame, player } from "./audio.js";
 import * as chat from "./chat.js";
+import { cue } from "./cues.js";
 import { $, h, debounce, escapeHtml, setIcon } from "./dom.js";
 import * as actions from "./actions/executor.js";
 import * as drawer from "./drawer.js";
@@ -143,7 +144,7 @@ function onMessage(m) {
       break;
     case "status":
       if (!accept(m.turn, m.state === "transcribing")) return;
-      if (m.state === "transcribing") { info(m.turn).upload = performance.now(); setUi("transcribing"); }
+      if (m.state === "transcribing") { info(m.turn).upload = performance.now(); setUi("transcribing"); cue("stop"); }
       else if (m.state === "thinking") setUi("thinking");
       else if (m.state === "idle") {
         app.generating = false;
@@ -165,7 +166,9 @@ function onMessage(m) {
       info(m.turn).text = m.text;
       if (!m.regenerate) chat.append(chat.userMessage({ id: m.message_id, text: m.normalized, raw_text: m.text,
         meta: { lang: m.lang, stt: m.stt }, created_at: new Date().toISOString() }));
+      chat.clearFollowups();
       turnEl[m.turn] = chat.append(chat.assistantMessage());
+      chat.setStatus(turnEl[m.turn], "Thinking");
       caption(`You said: <b>${escapeHtml(m.text)}</b>`);
       if (m.conversation_id) sidebar.touch(m.conversation_id);
       updateSend();
@@ -179,12 +182,17 @@ function onMessage(m) {
     case "tool_result":
       if (m.turn !== app.activeTurn || !turnEl[m.turn]) return;
       chat.addTool(turnEl[m.turn], m);
+      if (m.type === "tool") chat.setStatus(turnEl[m.turn], chat.toolStatus(m.name, m.args));
+      if (m.type === "tool_result" && m.status === "ok") cue("tick");
       if (m.type === "tool") caption(`Using <b>${escapeHtml((chat.TOOL_META[m.name] || ["", m.name])[1])}</b>…`);
       if (m.type === "tool_result" && /note|reminder/.test(m.name)) drawer.refreshPersonal();
       if (m.citations && m.citations.length) chat.renderCitations(turnEl[m.turn], m.citations);
       break;
     case "speak":
       if (m.turn === app.activeTurn) pendingCaption[m.seq] = m.text;
+      break;
+    case "followups":
+      if (m.turn === app.activeTurn && turnEl[m.turn]) chat.setFollowups(turnEl[m.turn], m.items);
       break;
     case "ui_action":
       // a voice action (app/actions): run it and, if the server waits for it, report how it went
@@ -226,7 +234,8 @@ function onMessage(m) {
       if (m.conversation.id === app.conversationId) setChatTitle(m.conversation.title);
       break;
     case "reminder":
-      toast(`⏰ ${m.text}`, { type: "reminder", timeout: 20000 });
+      cue("chime");
+      toast(`⏰ ${m.text}`, { type: "reminder", timeout: 30000, action: { label: "Snooze 10 min", run: () => snooze(m.text) } });
       drawer.refreshPersonal();
       break;
     case "model_fallback":
@@ -234,6 +243,7 @@ function onMessage(m) {
       setModelBadge(m.model);
       break;
     case "error":
+      cue("error");
       if (m.code === "quota") toast("Gemini free-tier quota exceeded (main and fallback model). Try again in a minute.", { type: "error", timeout: 10000 });
       else toast(m.text || "Something went wrong", { type: "error", timeout: 8000 });
       if (/can't be edited/.test(m.text || "") && app.conversationId) openConversation(app.conversationId, true);
@@ -278,7 +288,12 @@ const MIC_LABEL = {
 function restState() { return app.listening ? "listening" : "idle"; }
 
 function setUi(s) {
+  const prev = app.ui;
   app.ui = s;
+  if (s === "listening" && prev === "idle") cue("start");
+  // the reply being spoken gets a live "speaking" animation on its avatar
+  $("msgList").querySelectorAll(".msg.speaking").forEach((m) => m.classList.remove("speaking"));
+  if (s === "speaking" && turnEl[app.activeTurn]) turnEl[app.activeTurn].classList.add("speaking");
   micBtn.dataset.state = s;
   micBtn.setAttribute("aria-label", prefs.mic_mode === "ptt" ? "Hold to talk" : MIC_LABEL[s]);
   voice.setState(s);
@@ -305,6 +320,16 @@ function updateSend() {
 }
 
 function iconEl(name) { const s = h("span"); s.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`; return s.firstChild; }
+
+async function snooze(text) {
+  const d = new Date(Date.now() + 10 * 60000);
+  const p = (n) => String(n).padStart(2, "0");
+  try {
+    await api.addReminder(text, `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`);
+    toast("Snoozed for 10 minutes", { type: "ok", timeout: 2000 });
+    drawer.refreshPersonal();
+  } catch (e) { toast("Couldn't snooze: " + e.message, { type: "error" }); }
+}
 
 function setChatTitle(title) {
   const t = title || "New chat";
@@ -807,6 +832,9 @@ function wire() {
   on("conversation-deleted", (id) => { if (id === app.conversationId) newChat(); });
   on("conversation-renamed", ({ id, title }) => { if (id === app.conversationId) setChatTitle(title); });
   on("rename-chat", renameChat);
+  on("followup", (text) => sendText(text));
+  on("open-page", (page) => drawer.open({ notes: "personal", documents: "docs", settings: "settings" }[page] || "personal"));
+  on("personal-changed", () => drawer.refreshPersonal());
   on("edit-message", ({ el, text }) => {
     if (app.generating) { toast("Wait for the reply to finish, then edit.", { type: "info" }); return; }
     player.ensure();

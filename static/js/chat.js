@@ -1,5 +1,6 @@
 // Message list: rendering, streaming, smart auto-scroll, lazy loading, chips and actions.
 import { $, h, icon, iconBtn, fmtTime, fmtFull, reducedMotion } from "./dom.js";
+import { renderCard } from "./cards.js";
 import { renderMarkdown } from "./markdown.js";
 import { app, emit, getMap, setMapItem } from "./state.js";
 import { copyText, moreButton } from "./ui.js";
@@ -142,15 +143,19 @@ export function assistantMessage(m = {}) {
   const el = h("article", { class: "msg assistant" + (m.text !== undefined ? " done" : ""), dataset: { id: m.id || "" } });
   const body = h("div", { class: "body" });
   const chips = h("div", { class: "chips" });
+  const status = h("div", { class: "status-line", role: "status", hidden: true });
   const md = h("div", { class: "md" });
   const bubble = h("div", { class: "bubble" }, md, h("span", { class: "cursor", "aria-hidden": "true" }));
+  const cards = h("div", { class: "cards" });
   const cites = h("div", { class: "cites" });
   const metaRow = h("div", { class: "meta" });
-  body.append(chips, bubble, cites, metaRow);
+  const follow = h("div", { class: "followups", role: "group", "aria-label": "Suggested follow-ups" });
+  body.append(chips, status, bubble, cards, cites, metaRow, follow);
   el.append(h("div", { class: "avatar", "aria-hidden": "true", text: "S" }), body);
   el._raw = m.text || "";
   if (m.text) md.innerHTML = renderMarkdown(m.text);
-  for (const t of meta.tools || []) chips.append(toolChip(t));
+  for (const t of meta.tools || []) { chips.append(toolChip(t)); addCard(el, t); }
+  if (meta.followups && meta.followups.length) setFollowups(el, meta.followups);
   renderCitations(el, meta.citations || []);
   if (meta.interrupted) el.classList.add("interrupted");
   if (m.id || m.text !== undefined) finishMeta(el, m.id, m.created_at, meta.latency, null);
@@ -195,6 +200,58 @@ export function addTool(el, t) {
   const ex = chips.querySelector(`.chip[data-call="${t.call}"]`);
   const chip = toolChip(t);
   if (ex) ex.replaceWith(chip); else chips.append(chip);
+  addCard(el, t);
+}
+
+function addCard(el, t) {
+  const node = t.card && renderCard(t.card);
+  if (!node) return;
+  node.dataset.call = t.call ?? "";
+  const box = el.querySelector(".cards");
+  const ex = box.querySelector(`.card[data-call="${t.call}"]`);
+  if (ex) ex.replaceWith(node); else box.append(node);
+}
+
+// ------------------------------------------------------------------ live status ("Checking the weather…")
+const STATUS = {
+  get_weather: (a) => `Checking the weather${a.location ? ` in ${a.location}` : ""}`,
+  get_cricket_scores: (a) => `Getting live scores${a.query ? ` for ${a.query}` : ""}`,
+  web_search: (a) => `Searching the web${a.query ? ` for “${a.query}”` : ""}`,
+  read_webpage: () => "Reading the page",
+  search_documents: () => "Looking through your documents",
+  add_note: () => "Saving your note", list_notes: () => "Opening your notes", delete_note: () => "Deleting the note",
+  add_reminder: () => "Setting a reminder", list_reminders: () => "Checking your reminders",
+  cancel_reminder: () => "Cancelling the reminder", get_current_datetime: () => "Checking the time",
+};
+
+export function toolStatus(name, args = {}) {
+  return (STATUS[name] || (() => "Working on it"))(args || {});
+}
+
+/** The animated "what I'm doing" line shown until the reply's text starts. */
+export function setStatus(el, text) {
+  const line = el && el.querySelector(".status-line");
+  if (!line || el._raw) return;
+  line.replaceChildren(h("span", { class: "pulse", "aria-hidden": "true" }), h("span", { text }),
+    h("span", { class: "dots", "aria-hidden": "true" }, h("i"), h("i"), h("i")));
+  line.hidden = false;
+}
+
+export function clearStatus(el) {
+  const line = el && el.querySelector(".status-line");
+  if (line) line.hidden = true;
+}
+
+// ------------------------------------------------------------------ follow-up suggestions
+export function setFollowups(el, items) {
+  const box = el && el.querySelector(".followups");
+  if (!box) return;
+  box.replaceChildren(...(items || []).map((text) =>
+    h("button", { type: "button", class: "fu", onclick: () => emit("followup", text) }, h("span", { text }))));
+}
+
+export function clearFollowups() {
+  list().querySelectorAll(".followups").forEach((b) => b.replaceChildren());
 }
 
 export function renderCitations(el, citations) {
@@ -214,6 +271,7 @@ export function renderCitations(el, citations) {
 // streaming text: re-render markdown at most once per frame
 export function appendDelta(el, text) {
   el._raw = (el._raw || "") + text;
+  clearStatus(el);
   if (el._raf) return;
   el._raf = requestAnimationFrame(() => {
     el._raf = 0;
@@ -225,6 +283,7 @@ export function appendDelta(el, text) {
 
 export function finishMeta(el, id, createdAt, latency, e2e) {
   el.classList.add("done");
+  clearStatus(el);
   if (id) el.dataset.id = id;
   const meta = el.querySelector(".meta");
   meta.innerHTML = "";

@@ -15,6 +15,7 @@ export const DEFAULTS = {
   stt_engine: "",             // "" = server default
   model: "", thinking: "default",
   sidebar_collapsed: false,
+  sound_cues: true,           // soft tones: listening, got it, tool done, reminder
   font_size: "medium",         // small | medium | large (voice: "make the text bigger")
 };
 

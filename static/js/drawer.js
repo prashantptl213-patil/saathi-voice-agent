@@ -260,7 +260,7 @@ export function syncSettingsForm() {
   $("vadSilence").value = prefs.vad_silence_ms; $("vadSilenceVal").textContent = `${prefs.vad_silence_ms} ms`;
   $("vadMin").value = prefs.vad_min_ms; $("vadMinVal").textContent = `${prefs.vad_min_ms} ms`;
   $("bargeIn").checked = prefs.barge_in; $("echoGuard").checked = prefs.echo_guard;
-  $("muteSetting").checked = prefs.mute; $("langModeSetting").value = prefs.lang_mode; $("theme").value = prefs.theme;
+  $("muteSetting").checked = prefs.mute; $("soundCues").checked = prefs.sound_cues !== false; $("langModeSetting").value = prefs.lang_mode; $("theme").value = prefs.theme;
 }
 
 function bindSettings() {
@@ -278,7 +278,7 @@ function bindSettings() {
       emit("settings-changed", key);
     });
   }
-  for (const [id, key] of [["bargeIn", "barge_in"], ["echoGuard", "echo_guard"], ["muteSetting", "mute"]]) {
+  for (const [id, key] of [["bargeIn", "barge_in"], ["echoGuard", "echo_guard"], ["muteSetting", "mute"], ["soundCues", "sound_cues"]]) {
     $(id).addEventListener("change", (e) => { savePrefs({ [key]: e.target.checked }); emit("settings-changed", key); });
   }
   document.querySelectorAll("[data-preview]").forEach((b) => b.addEventListener("click", () => {
