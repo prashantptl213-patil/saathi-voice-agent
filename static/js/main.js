@@ -10,17 +10,18 @@ import * as mic from "./mic.js";
 import * as pwa from "./pwa.js";
 import * as sidebar from "./sidebar.js";
 import { app, emit, on, prefs, savePrefs } from "./state.js";
+import * as timers from "./timers.js";
 import { toast } from "./toast.js";
 import { ask, closeMenu, menu } from "./ui.js";
 import * as voice from "./voice.js";
 
 const SUGGESTIONS = [
+  [new Date().getHours() < 12 ? "Good morning! Brief me" : "What's my day like?", "Your day · weather, reminders, lists", "☀️", "sun"],
   ["Kal Bangalore ka mausam?", "Weather · Hinglish", "🌦", "sky"],
+  ["Add bread and eggs to my shopping list", "Lists", "🛒", "leaf"],
+  ["5 minute ka timer lagao", "Timer · Hinglish", "⏱", "ink"],
   ["Live India score", "Cricket", "🏏", "grass"],
-  ["Remind me in 10 min to drink water", "Reminder", "⏰", "sun"],
-  ["Search my documents for rent", "Your documents", "📄", "ink"],
   ["आज की बड़ी खबरें क्या हैं?", "News · हिंदी", "📰", "rose"],
-  ["Ek note save karo: doodh lana hai", "Notes · Hinglish", "📝", "leaf"],
 ];
 const micBtn = $("micBtn"), input = $("input"), sendBtn = $("sendBtn");
 
@@ -186,10 +187,18 @@ function onMessage(m) {
       if (m.type === "tool_result" && m.status === "ok") cue("tick");
       if (m.type === "tool") caption(`Using <b>${escapeHtml((chat.TOOL_META[m.name] || ["", m.name])[1])}</b>…`);
       if (m.type === "tool_result" && /note|reminder/.test(m.name)) drawer.refreshPersonal();
+      if (m.type === "tool_result" && /list|check_off/.test(m.name)) drawer.refreshLists();
       if (m.citations && m.citations.length) chat.renderCitations(turnEl[m.turn], m.citations);
       break;
     case "speak":
       if (m.turn === app.activeTurn) pendingCaption[m.seq] = m.text;
+      break;
+    case "command":   // instant voice control: "ruko", "repeat that", "louder", "dheere bolo"...
+      if (!accept(m.turn, true)) return;
+      app.generating = false;
+      textPending = false;
+      updateSend();
+      runCommand(m);
       break;
     case "followups":
       if (m.turn === app.activeTurn && turnEl[m.turn]) chat.setFollowups(turnEl[m.turn], m.items);
@@ -320,6 +329,43 @@ function updateSend() {
 }
 
 function iconEl(name) { const s = h("span"); s.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`; return s.firstChild; }
+
+const COMMAND_ICON = { stop: "⏹", repeat: "🔁", volume_up: "🔊", volume_down: "🔉", slower: "🐢", faster: "⚡", cancel_timer: "⏱" };
+
+function runCommand(m) {
+  switch (m.name) {
+    case "stop": interrupt(); break;
+    case "repeat": {
+      const last = chat.lastAssistant();
+      if (!last) { toast("There's nothing to repeat yet", { type: "info" }); return; }
+      emit("replay", last);
+      break;
+    }
+    case "volume_up": case "volume_down": {
+      const v = player.setVolume((prefs.volume ?? 1) + (m.name === "volume_up" ? 0.25 : -0.25));
+      savePrefs({ volume: v });
+      m.label += ` · ${Math.round(v * 100)}%`;
+      break;
+    }
+    case "slower": case "faster": {
+      const sp = Math.round(Math.min(1.4, Math.max(0.7, prefs.speed + (m.name === "faster" ? 0.1 : -0.1))) * 100) / 100;
+      savePrefs({ speed: sp });
+      drawer.syncSettingsForm();
+      sendSettings();
+      m.label += ` · ${sp.toFixed(2)}×`;
+      break;
+    }
+    case "cancel_timer": {
+      const n = timers.cancelAll();
+      if (!n) { toast("No timers are running", { type: "info" }); return; }
+      break;
+    }
+    default: return;
+  }
+  cue("tick");
+  toast(`${COMMAND_ICON[m.name] || "✓"} ${m.label}`, { type: "ok", timeout: 1800 });
+  caption(`<b>${escapeHtml(m.text || "")}</b>`);
+}
 
 async function snooze(text) {
   const d = new Date(Date.now() + 10 * 60000);
@@ -833,7 +879,8 @@ function wire() {
   on("conversation-renamed", ({ id, title }) => { if (id === app.conversationId) setChatTitle(title); });
   on("rename-chat", renameChat);
   on("followup", (text) => sendText(text));
-  on("open-page", (page) => drawer.open({ notes: "personal", documents: "docs", settings: "settings" }[page] || "personal"));
+  on("open-page", (page) => drawer.open({ notes: "personal", documents: "docs", settings: "settings", lists: "lists" }[page] || "personal"));
+  on("lists-changed", () => { if (drawer.isOpen()) drawer.refreshLists(); });
   on("personal-changed", () => drawer.refreshPersonal());
   on("edit-message", ({ el, text }) => {
     if (app.generating) { toast("Wait for the reply to finish, then edit.", { type: "info" }); return; }
@@ -904,6 +951,8 @@ function wire() {
 // ====================================================================== boot
 function boot() {
   applyTheme();
+  player.setVolume(prefs.volume ?? 1);
+  timers.init();
   configureActions();
   if (prefs.sidebar_collapsed && !window.matchMedia("(max-width: 767px)").matches) $("app").classList.add("sb-collapsed");
   wire();

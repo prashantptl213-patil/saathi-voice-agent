@@ -858,3 +858,61 @@ input[type=range], .check input { accent-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   .status-line .pulse::after, .status-line .dots i, .msg.assistant.speaking .avatar { animation: none; }
 }
+
+/* =====================================================================================================
+   Phase 2: timers, lists, morning brief
+   ===================================================================================================== */
+/* floating timers, just above the message box */
+.timers { position: absolute; right: 18px; bottom: 118px; z-index: 7; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+.timer-chip { --p: 0; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 8px; border-radius: 999px;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-lg); animation: rise .25s var(--ease) both; }
+.t-ring { width: 34px; height: 34px; border-radius: 50%; flex: none;
+  background: conic-gradient(var(--accent) calc(var(--p) * 360deg), var(--surface-3) 0);
+  -webkit-mask: radial-gradient(circle, transparent 11px, #000 12px); mask: radial-gradient(circle, transparent 11px, #000 12px); }
+.t-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 64px; }
+.t-text b { font-family: var(--mono); font-size: 16px; font-variant-numeric: tabular-nums; }
+.t-text small { font-size: 11.5px; color: var(--muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.timer-chip .icon-btn { width: 30px; height: 30px; }
+.timer-chip .icon-btn svg.i { width: 16px; height: 16px; }
+
+/* list card in the chat and lists in the panel */
+.lc-items, .check-list { list-style: none; margin: 0; padding: 4px 14px 12px; display: flex; flex-direction: column; gap: 2px; }
+.check-list { padding: 4px 0 8px; }
+.lc-items li label, .check-list li label { display: flex; align-items: center; gap: 10px; padding: 6px 4px; cursor: pointer; flex: 1; min-width: 0; }
+.check-list li { display: flex; align-items: center; border-radius: 10px; }
+.check-list li:hover { background: var(--surface-2); }
+.check-list li .icon-btn { width: 30px; height: 30px; opacity: .5; }
+.check-list li:hover .icon-btn { opacity: 1; }
+.lc-items input, .check-list input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
+.lc-items li.done span, .check-list li.done span { text-decoration: line-through; color: var(--muted); }
+.list-card .card-head .btn { margin-left: 8px; }
+.list-card .card-head small { margin-left: auto; }
+.list-card > .hint { padding: 0 14px 12px; margin: 0; }
+.inline-form { display: flex; gap: 8px; align-items: center; }
+.inline-form input { flex: 1; min-width: 0; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--bg); font-size: 14px; }
+.inline-form input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ring); border-radius: 10px; }
+#listForm { margin-bottom: 12px; flex-direction: row; }
+.list-sec .sec-head h3 { text-transform: none; letter-spacing: 0; font-size: 15px; color: var(--text); }
+.list-sec .sec-head .item-actions { opacity: 1; margin: 0; align-items: center; gap: 4px; }
+
+/* timer card */
+.timer-card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; }
+.tc-left { font-family: var(--mono); font-size: 22px; font-variant-numeric: tabular-nums; }
+.timer-card.done { opacity: .65; }
+
+/* morning brief card */
+.brief-card { padding: 4px 0 8px; background:
+  radial-gradient(420px 200px at 0% 0%, color-mix(in srgb, #f59e0b 16%, transparent), transparent 70%), var(--surface); }
+.bf-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 12px 16px 6px; }
+.bf-head b { font-family: var(--font-display); font-size: 17px; }
+.bf-head small { color: var(--muted); font-size: 12.5px; }
+.bf-row { display: flex; gap: 12px; align-items: flex-start; padding: 8px 16px; }
+.bf-row + .bf-row { border-top: 1px dashed var(--line); }
+.bf-ico { flex: none; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 18px; background: var(--surface-2); }
+.bf-row > div { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.bf-row b { font-size: 14px; } .bf-row small { color: var(--text-2); font-size: 12.5px; overflow-wrap: anywhere; }
+
+@media (max-width: 767px) {
+  .timers { right: 10px; bottom: 132px; }
+  .timer-chip { padding: 4px 4px 4px 6px; }
+}

@@ -23,6 +23,7 @@ export class Player {
     if (!this.ctx) {
       this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" });
       this.gain = this.ctx.createGain();
+      this.gain.gain.value = this.volume ?? 1;
       this.analyser = this.ctx.createAnalyser();
       this.analyser.fftSize = 512;
       this.levelBuf = new Float32Array(this.analyser.fftSize);
@@ -67,6 +68,13 @@ export class Player {
   }
 
   get playing() { return this.sources.size > 0; }
+
+  /** Reply volume, 0.2 .. 2 (1 = normal). */
+  setVolume(v) {
+    this.volume = Math.min(2, Math.max(0.2, v));
+    if (this.gain) this.gain.gain.value = this.volume;
+    return this.volume;
+  }
 
   level() {
     if (!this.analyser || !this.playing) return 0;

@@ -97,7 +97,70 @@ function note(c) {
       h("button", { type: "button", class: "btn small", text: "Open notes", onclick: () => emit("open-page", "notes") })));
 }
 
-const RENDER = { weather, cricket, reminder, note };
+// ---- list: tick items right in the chat ----
+function list(c) {
+  const el = h("div", { class: "card list-card" });
+  draw(c);
+  function draw(lst) {
+    const open = lst.items.filter((i) => !i.done).length;
+    el.replaceChildren(
+      h("div", { class: "card-head" }, h("b", { text: `${listIcon(lst.name)} ${title(lst.name)} list` }), h("small", { text: `${open} left` }),
+        h("button", { type: "button", class: "btn small", text: "All lists", onclick: () => emit("open-page", "lists") })),
+      lst.items.length
+        ? h("ul", { class: "lc-items" }, ...lst.items.map((i) => h("li", { class: i.done ? "done" : "" },
+          h("label", {}, h("input", { type: "checkbox", checked: i.done || null, onchange: async (e) => {
+            try { draw(await api.editListItem(lst.id, i.id, { done: e.target.checked })); emit("lists-changed"); }
+            catch (err) { e.target.checked = !e.target.checked; toast(err.message, { type: "error" }); }
+          } }), h("span", { text: i.text })))))
+        : h("p", { class: "hint", text: "This list is empty." }));
+  }
+  return el;
+}
+export const listIcon = (name) => (/shop|grocer|kirana|sabzi|market|buy/i.test(name || "") ? "🛒" : /pack|travel|trip/i.test(name || "") ? "🧳" : "📋");
+export const title = (s) => (s || "").replace(/(^|\s)\S/g, (m) => m.toUpperCase());
+
+// ---- timer: live countdown (the running timer itself floats at the bottom of the screen) ----
+function timer(c) {
+  const end = new Date(c.started).getTime() + c.seconds * 1000;
+  const left = h("b", { class: "tc-left" });
+  const el = h("div", { class: "card timer-card" }, h("div", { class: "rc-icon", "aria-hidden": "true", text: "⏱" }),
+    h("div", { class: "rc-main" }, left, h("small", { text: c.label ? `Timer · ${c.label}` : "Timer" })));
+  const upd = () => {
+    const ms = end - Date.now();
+    if (ms <= 0) { left.textContent = "Done"; el.classList.add("done"); clearInterval(iv); return; }
+    const s = Math.ceil(ms / 1000), p = (n) => String(n).padStart(2, "0");
+    left.textContent = s >= 3600 ? `${Math.floor(s / 3600)}:${p(Math.floor(s % 3600 / 60))}:${p(s % 60)}` : `${Math.floor(s / 60)}:${p(s % 60)}`;
+  };
+  const iv = setInterval(() => { if (!el.isConnected) clearInterval(iv); else upd(); }, 1000);
+  upd();
+  return el;
+}
+
+// ---- morning brief ----
+function brief(c) {
+  const el = h("div", { class: "card brief-card" });
+  const rows = [];
+  if (c.weather) {
+    const w = c.weather;
+    rows.push(h("div", { class: "bf-row" }, h("span", { class: "bf-ico", text: w.icon }),
+      h("div", {}, h("b", { text: `${w.temp}° in ${w.place}` }),
+        h("small", { text: `${w.condition || ""}${w.max != null ? ` · up to ${w.max}°` : ""}${w.rain != null ? ` · 💧 ${w.rain}%` : ""}` }))));
+  }
+  rows.push(h("div", { class: "bf-row" }, h("span", { class: "bf-ico", text: "⏰" }),
+    h("div", {}, h("b", { text: c.reminders.length ? `${c.reminders.length} reminder${c.reminders.length > 1 ? "s" : ""} today` : "No reminders today" }),
+      ...c.reminders.slice(0, 4).map((r) => h("small", { text: `${r.time} · ${r.text}` })))));
+  for (const l of c.lists || []) {
+    rows.push(h("div", { class: "bf-row" }, h("span", { class: "bf-ico", text: listIcon(l.name) }),
+      h("div", {}, h("b", { text: `${title(l.name)}: ${l.open.length} left` }), h("small", { text: l.open.slice(0, 5).join(", ") }))));
+  }
+  if (c.note) rows.push(h("div", { class: "bf-row" }, h("span", { class: "bf-ico", text: "📝" }),
+    h("div", {}, h("b", { text: "Latest note" }), h("small", { text: c.note }))));
+  el.append(h("div", { class: "bf-head" }, h("b", { text: "☀️ Your day" }),
+    h("small", { text: new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" }) })), ...rows);
+  return el;
+}
+
+const RENDER = { weather, cricket, reminder, note, list, timer, brief };
 
 export function renderCard(card) {
   const fn = card && RENDER[card.kind];

@@ -66,6 +66,14 @@ def make_card(name: str, args: dict, result: Any) -> dict | None:
                     "due": result.get("due")}
         if name == "add_note" and result.get("id"):
             return {"kind": "note", "id": result.get("id"), "text": (args or {}).get("text", "")}
+        if name in ("add_to_list", "show_list", "check_off_item") and result.get("list_card"):
+            return {"kind": "list", **result["list_card"]}
+        if name == "set_timer" and result.get("seconds"):
+            return {"kind": "timer", "seconds": result["seconds"], "label": result.get("label", ""),
+                    "started": datetime.now().astimezone().isoformat(timespec="seconds")}
+        if name == "get_daily_brief":
+            return {"kind": "brief", "weather": result.get("weather"), "reminders": result.get("reminders") or [],
+                    "lists": result.get("lists") or [], "note": result.get("latest_note")}
     except Exception:  # noqa: BLE001  (a card is a nice-to-have; never break a turn)
         return None
     return None
@@ -90,6 +98,14 @@ _F = {  # tool -> (English, Hindi) suggestions; {place} / {query} come from the 
                          ["इसमें और क्या लिखा है?", "उस डॉक्यूमेंट का सारांश बताओ"]),
     "get_current_datetime": (["What's on my reminders today?", "Weather right now?"],
                              ["आज के रिमाइंडर क्या हैं?", "अभी मौसम कैसा है?"]),
+    "get_daily_brief": (["Tomorrow's weather?", "Show my reminders", "What's on my shopping list?"],
+                        ["कल का मौसम?", "मेरे रिमाइंडर दिखाओ", "मेरी शॉपिंग लिस्ट में क्या है?"]),
+    "add_to_list": (["What's on my shopping list?", "Remind me to go shopping at 6 pm"],
+                    ["मेरी शॉपिंग लिस्ट में क्या है?", "शाम 6 बजे शॉपिंग का रिमाइंडर लगाओ"]),
+    "show_list": (["Add milk to my shopping list", "Clear the done items"],
+                  ["शॉपिंग लिस्ट में दूध जोड़ो", "हो चुकी चीज़ें हटाओ"]),
+    "set_timer": (["Cancel the timer", "Set another timer for 10 minutes"],
+                  ["टाइमर बंद करो", "10 मिनट का एक और टाइमर लगाओ"]),
 }
 
 

@@ -84,6 +84,7 @@
         </div>
       </section>
       <button class="new-msgs" id="newMsgs" type="button" hidden>↓ New messages</button>
+      <div class="timers" id="timers" aria-label="Running timers" hidden></div>
 
       <footer class="composer-wrap">
         <div class="caption" id="caption" aria-live="polite"></div>
@@ -115,6 +116,7 @@
       <div class="tabs" role="tablist" aria-label="Panel sections">
         <button class="tab" role="tab" id="tab-docs" aria-controls="panel-docs" aria-selected="true" data-tab="docs">Documents</button>
         <button class="tab" role="tab" id="tab-personal" aria-controls="panel-personal" aria-selected="false" data-tab="personal">Notes &amp; Reminders</button>
+        <button class="tab" role="tab" id="tab-lists" aria-controls="panel-lists" aria-selected="false" data-tab="lists">Lists</button>
         <button class="tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" data-tab="settings">Settings</button>
         <button class="tab" role="tab" id="tab-latency" aria-controls="panel-latency" aria-selected="false" data-tab="latency">Latency</button>
       </div>
@@ -155,6 +157,16 @@
           <ul class="list" id="noteList"></ul>
           <p class="hint">You can also say “remind me in 10 minutes to call mom” or “ek note save karo…”</p>
         </section>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-lists" aria-labelledby="tab-lists" hidden>
+        <form class="add-form inline-form" id="listForm" autocomplete="off">
+          <label class="sr-only" for="listName">New list</label>
+          <input id="listName" type="text" maxlength="40" placeholder="New list, e.g. Groceries or Packing" />
+          <button class="btn primary small" type="submit"><svg class="i"><use href="#i-plus"/></svg>Create</button>
+        </form>
+        <div id="listsBox"></div>
+        <p class="hint">You can also say “add bread and eggs to my shopping list” or “what's on my to-do list?”.</p>
       </div>
 
       <div class="panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>

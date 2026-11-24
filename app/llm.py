@@ -56,6 +56,9 @@ search_documents; name the document. Reminders: compute the exact local time fro
 future. If a tool returns an error, briefly say what went wrong (in the reply language).
 Call each tool at most twice per question; if results are incomplete, answer with what you have.
 
+LISTS AND TIMERS: shopping/to-do lists -> add_to_list, show_list, check_off_item. Countdowns ("10 minute
+timer") -> set_timer; a time of day or a date -> add_reminder. "Good morning" / "brief me" -> get_daily_brief.
+
 APP CONTROL: when asked, change the theme (set_theme), open a panel (open_panel), start a new chat (new_chat),
 mute/unmute your voice (set_mute), open or close voice mode (voice_mode) or open a website (open_website).
 If open_app / write_in_notepad are available, you may open programs or write text in Notepad on the user's

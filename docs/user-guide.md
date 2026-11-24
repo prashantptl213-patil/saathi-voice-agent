@@ -40,6 +40,26 @@
 <kbd>Esc</kbd> stop or close, <kbd>Ctrl</kbd>+<kbd>K</kbd> search chats, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> new chat,
 <kbd>/</kbd> type a message. While editing, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> saves and <kbd>Esc</kbd> cancels.
 
+## Your day, lists, timers and quick commands
+
+- **Morning brief**: say *"Good morning"*, *"Brief me"* or *"Aaj ka plan batao"*. Saathi tells you the date, the
+  weather in your city, today's reminders, what's left on your lists and your latest note, and shows it as a card.
+  It works even without Gemini.
+- **Lists**: *"Add bread and eggs to my shopping list"*, *"What's on my to-do list?"*, *"Tick off milk"*. Lists also
+  have their own tab in the panel: create lists, add items, tick them off, clear done items, delete a list (Undo).
+- **Timers**: *"5 minute ka timer lagao"*, *"Set a timer for 1 hour 30 minutes for the cake"*. The timer floats above
+  the message box with a progress ring and rings with a chime (and a vibration on phones). It keeps running if you
+  reload the page. *"Cancel the timer"* stops it.
+- **Quick commands** (instant, not saved in the chat):
+
+  | Say | What happens |
+  |---|---|
+  | "Stop", "ruko", "bas" | Stops talking |
+  | "Repeat that", "phir se bolo" | Says the last reply again |
+  | "Louder", "awaaz badhao" / "softer", "awaaz kam karo" | Changes the reply volume |
+  | "Slower", "dheere bolo" / "faster", "jaldi bolo" | Changes how fast Saathi speaks |
+  | "Cancel the timer", "timer band karo" | Stops running timers |
+
 ## Talking to Saathi
 
 - **Hands-free** (default): click the mic once, then just talk. Saathi detects when you start and stop speaking.

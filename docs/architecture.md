@@ -86,6 +86,11 @@ data/               runtime data, not in git except data/docs/about-me.md
 | GET, POST | `/api/notes`, `/api/reminders` | Notes and pending reminders; add one (`{text}`, `{text, due_at}`) |
 | PATCH | `/api/notes/{id}`, `/api/reminders/{id}` | Edit a note's text, or a reminder's text and time |
 | DELETE | `/api/notes/{id}`, `/api/reminders/{id}` | Delete a note or cancel a reminder |
+| GET, POST | `/api/lists` | Lists with their items; create a list (`{name}`) |
+| DELETE | `/api/lists/{id}` | Delete a list |
+| POST, PATCH, DELETE | `/api/lists/{id}/items[/{item}]` | Add items (`{text}`, comma-separated), tick/edit, remove |
+| POST | `/api/lists/{id}/clear-done` | Remove ticked items |
+| GET | `/api/brief?lang=` | Today's brief (data + text) |
 | DELETE | `/api/data[?docs=true]` | Clear all chats, notes and reminders (and optionally docs) |
 | GET, POST | `/login`, `/logout` | Only when `APP_PASSWORD` is set |
 
@@ -97,6 +102,7 @@ data/               runtime data, not in git except data/docs/about-me.md
 - **Server → client**: JSON events (`hello`, `status`, `transcript`, `assistant_delta`, `tool`, `tool_result`
   (with a `card` for weather, cricket, reminders and notes, see `app/cards.py`), `followups` (one-tap next
   questions, sent while the reply is spoken), `assistant_done`, `reminder`, `error`, …) and binary audio frames.
-  `GET /api/cricket?q=` refreshes a cricket card.
+  `GET /api/cricket?q=` refreshes a cricket card. `command` carries an instant voice control (`app/commands.py`:
+  stop, repeat, volume, speed, cancel timers) that the browser applies; nothing is saved for it.
 - **Audio frame**: a 16-byte header `<IIIBBH` (turn, seq, sample rate, kind, flags, reserved) followed by int16 PCM.
   The kinds are 0 reply, 1 filler, 2 reminder, 3 voice preview. See `app/protocol.py`.

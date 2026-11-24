@@ -4,6 +4,7 @@
 // run(name, args) -> { status: "ok" | "error" | "ambiguous" | "not_found", detail?, options?, text?, count? }
 // App-specific behaviour (theme, panels, search box...) comes from hooks passed to configure().
 // Adding an action = a registry entry on the server + one handler below.
+import * as timers from "../timers.js";
 import { displayName, findElement } from "./lookup.js";
 
 let hooks = {};
@@ -269,6 +270,13 @@ const HANDLERS = {
     return ok();
   },
   voice_mode({ open }) { hooks.voiceMode?.(!!open); return ok(); },
+  set_timer({ seconds, label = "" }) {
+    const s = Math.round(Number(seconds));
+    if (!(s >= 1 && s <= 6 * 3600)) return { status: "error", detail: "1 second to 6 hours" };
+    timers.start(s, String(label || "").slice(0, 40));
+    return ok();
+  },
+  cancel_timer() { return ok({ count: timers.cancelAll() }); },
 };
 
 export const ACTIONS = Object.keys(HANDLERS);

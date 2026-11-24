@@ -17,7 +17,8 @@ export const TOOL_META = {
   list_reminders: ["⏰", "Reminders"], cancel_reminder: ["⏰", "Cancel reminder"], get_current_datetime: ["🕒", "Time"],
   set_theme: ["🌓", "Theme"], open_panel: ["🗂", "Open panel"], new_chat: ["➕", "New chat"], set_mute: ["🔇", "Voice"],
   voice_mode: ["🎙", "Voice mode"], open_website: ["🌐", "Open website"], open_app: ["🖥", "Open app"],
-  write_in_notepad: ["🗒", "Notepad"],
+  write_in_notepad: ["🗒", "Notepad"], add_to_list: ["🛒", "List"], show_list: ["🛒", "List"],
+  check_off_item: ["✅", "Ticked off"], set_timer: ["⏱", "Timer"], get_daily_brief: ["☀️", "Your day"],
 };
 
 // ------------------------------------------------------------------ scrolling
@@ -222,6 +223,8 @@ const STATUS = {
   add_note: () => "Saving your note", list_notes: () => "Opening your notes", delete_note: () => "Deleting the note",
   add_reminder: () => "Setting a reminder", list_reminders: () => "Checking your reminders",
   cancel_reminder: () => "Cancelling the reminder", get_current_datetime: () => "Checking the time",
+  add_to_list: (a) => `Adding to your ${a.list_name || "shopping"} list`, show_list: () => "Opening your list",
+  check_off_item: () => "Ticking it off", set_timer: () => "Starting a timer", get_daily_brief: () => "Putting your day together",
 };
 
 export function toolStatus(name, args = {}) {

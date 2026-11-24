@@ -20,6 +20,18 @@ CREATE TABLE IF NOT EXISTS reminders (
     created_at TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'pending'   -- pending | done | cancelled
 );
+CREATE TABLE IF NOT EXISTS lists (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE COLLATE NOCASE,   -- "shopping", "to-do", "packing"
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS list_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    list_id INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
 """
 
 
@@ -116,10 +128,74 @@ class Store:
                 "UPDATE reminders SET status='cancelled' WHERE id=? AND status='pending'", (rid,)
             ).rowcount > 0
 
+    # lists (shopping, to-do...) -------------------------------------------
+    def _list(self, c, row) -> dict:
+        items = c.execute("SELECT id, text, done, created_at FROM list_items WHERE list_id=? ORDER BY done, id",
+                          (row["id"],)).fetchall()
+        return {"id": row["id"], "name": row["name"], "created_at": row["created_at"],
+                "items": [{**dict(i), "done": bool(i["done"])} for i in items]}
+
+    def lists(self) -> list[dict]:
+        with self._conn() as c:
+            return [self._list(c, r) for r in c.execute("SELECT * FROM lists ORDER BY id").fetchall()]
+
+    def get_list(self, list_id: int | None = None, name: str | None = None) -> dict | None:
+        with self._conn() as c:
+            r = (c.execute("SELECT * FROM lists WHERE id=?", (list_id,)) if list_id is not None
+                 else c.execute("SELECT * FROM lists WHERE name=?", (name,))).fetchone()
+            return self._list(c, r) if r else None
+
+    def ensure_list(self, name: str, now: datetime) -> dict:
+        with self._lock, self._conn() as c:
+            c.execute("INSERT OR IGNORE INTO lists(name, created_at) VALUES (?, ?)", (name, now.isoformat()))
+        return self.get_list(name=name)  # type: ignore[return-value]
+
+    def add_list_items(self, list_id: int, texts: list[str], now: datetime) -> list[str]:
+        """Add items, skipping ones already open on the list (case-insensitive). Returns what was added."""
+        added = []
+        with self._lock, self._conn() as c:
+            open_items = {r[0].lower() for r in c.execute(
+                "SELECT text FROM list_items WHERE list_id=? AND done=0", (list_id,)).fetchall()}
+            for t in texts:
+                if t.lower() in open_items:
+                    continue
+                c.execute("INSERT INTO list_items(list_id, text, created_at) VALUES (?, ?, ?)", (list_id, t, now.isoformat()))
+                open_items.add(t.lower())
+                added.append(t)
+        return added
+
+    def update_list_item(self, item_id: int, text: str | None = None, done: bool | None = None) -> bool:
+        sets, args = [], []
+        if text is not None:
+            sets.append("text=?")
+            args.append(text)
+        if done is not None:
+            sets.append("done=?")
+            args.append(1 if done else 0)
+        if not sets:
+            return False
+        with self._lock, self._conn() as c:
+            return c.execute(f"UPDATE list_items SET {', '.join(sets)} WHERE id=?", (*args, item_id)).rowcount > 0
+
+    def delete_list_item(self, item_id: int) -> bool:
+        with self._lock, self._conn() as c:
+            return c.execute("DELETE FROM list_items WHERE id=?", (item_id,)).rowcount > 0
+
+    def clear_done(self, list_id: int) -> int:
+        with self._lock, self._conn() as c:
+            return c.execute("DELETE FROM list_items WHERE list_id=? AND done=1", (list_id,)).rowcount
+
+    def delete_list(self, list_id: int) -> bool:
+        with self._lock, self._conn() as c:
+            c.execute("DELETE FROM list_items WHERE list_id=?", (list_id,))
+            return c.execute("DELETE FROM lists WHERE id=?", (list_id,)).rowcount > 0
+
     def clear_all(self) -> None:
         with self._lock, self._conn() as c:
             c.execute("DELETE FROM notes")
             c.execute("DELETE FROM reminders")
+            c.execute("DELETE FROM list_items")
+            c.execute("DELETE FROM lists")
 
     def pop_due_reminders(self, now: datetime) -> list[dict]:
         """Return pending reminders whose time has come and mark them done."""

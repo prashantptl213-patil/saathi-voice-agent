@@ -46,6 +46,7 @@ class Outcome:
     result: Any = None
     model_ms: int = 0
     gemini_text: str | None = None    # replaces the transcript for Gemini (summarize_page)
+    engine: str = "FunctionGemma (local)"   # shown as the reply's "model"
 
 
 class ActionSession:

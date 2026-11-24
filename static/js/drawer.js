@@ -3,6 +3,7 @@ import { api } from "./api.js";
 import { $, h, iconBtn } from "./dom.js";
 import { app, emit, prefs, savePrefs } from "./state.js";
 import { toast } from "./toast.js";
+import { listIcon } from "./cards.js";
 import { ask, copyText, undoable } from "./ui.js";
 
 let current = "docs";
@@ -33,7 +34,8 @@ export function select(tab) {
     t.tabIndex = on ? 0 : -1;
     $(`panel-${t.dataset.tab}`).hidden = !on;
   });
-  $("drawerTitle").textContent = { docs: "Documents", personal: "Notes & Reminders", settings: "Settings", latency: "Latency" }[tab];
+  $("drawerTitle").textContent = { docs: "Documents", personal: "Notes & Reminders", lists: "Lists", settings: "Settings", latency: "Latency" }[tab];
+  if (tab === "lists") refreshLists();
   if (tab === "docs") refreshDocs();
   if (tab === "personal") refreshPersonal();
   if (tab === "latency") renderLatency();
@@ -197,6 +199,72 @@ function deleteNote(x) {
     hide: () => { hidden.notes.add(x.id); renderNotes(); },
     restore: () => { hidden.notes.delete(x.id); renderNotes(); },
     commit: async () => { await api.deleteNote(x.id); hidden.notes.delete(x.id); notes = notes.filter((n) => n.id !== x.id); },
+  });
+}
+
+// ------------------------------------------------------------------ lists (shopping, to-do...)
+let lists = [];
+const hiddenLists = new Set();
+const titleCase = (s) => (s || "").replace(/(^|\s)\S/g, (m) => m.toUpperCase());
+
+export async function refreshLists() {
+  try { lists = (await api.lists()).lists; } catch { return; }
+  renderLists();
+}
+
+function replaceList(updated) {
+  lists = lists.map((l) => (l.id === updated.id ? updated : l));
+  renderLists();
+  emit("lists-changed");
+}
+
+function renderLists() {
+  const box = $("listsBox");
+  const shown = lists.filter((l) => !hiddenLists.has(l.id));
+  if (!shown.length) { box.replaceChildren(h("p", { class: "hint empty-lists", text: "No lists yet. Create one above, or just say “add milk to my shopping list”." })); return; }
+  box.replaceChildren(...shown.map((l) => {
+    const open = l.items.filter((i) => !i.done).length, done = l.items.length - open;
+    const input = h("input", { type: "text", maxlength: 120, placeholder: "Add an item…", "aria-label": `Add to ${l.name}` });
+    const form = h("form", { class: "inline-form" }, input,
+      h("button", { type: "submit", class: "btn small", "aria-label": `Add to ${l.name}` }, h("span", { text: "Add" })));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!input.value.trim()) return;
+      try { replaceList(await api.addListItem(l.id, input.value.trim())); $("listsBox").querySelector(`[data-list="${l.id}"] .inline-form input`)?.focus(); }
+      catch (err) { toast(err.message, { type: "error" }); }
+    });
+    return h("section", { class: "card-sec list-sec", dataset: { list: l.id } },
+      h("div", { class: "sec-head" },
+        h("h3", {}, `${listIcon(l.name)} ${titleCase(l.name)}`, h("span", { class: "count", text: open ? String(open) : "" })),
+        h("div", { class: "item-actions" },
+          done ? h("button", { type: "button", class: "btn small", text: `Clear ${done} done`, onclick: async () => {
+            try { replaceList(await api.clearDone(l.id)); } catch (err) { toast(err.message, { type: "error" }); }
+          } }) : null,
+          iconBtn("trash", `Delete the ${l.name} list`, () => undoable({
+            message: `Deleted the ${l.name} list`,
+            hide: () => { hiddenLists.add(l.id); renderLists(); },
+            restore: () => { hiddenLists.delete(l.id); renderLists(); },
+            commit: async () => { await api.deleteList(l.id); hiddenLists.delete(l.id); lists = lists.filter((x) => x.id !== l.id); },
+          }), { class: "icon-btn" }))),
+      l.items.length ? h("ul", { class: "check-list" }, ...l.items.map((i) => h("li", { class: i.done ? "done" : "" },
+        h("label", {}, h("input", { type: "checkbox", checked: i.done || null, onchange: async (e) => {
+          try { replaceList(await api.editListItem(l.id, i.id, { done: e.target.checked })); }
+          catch (err) { e.target.checked = !e.target.checked; toast(err.message, { type: "error" }); }
+        } }), h("span", { text: i.text })),
+        iconBtn("x", `Remove ${i.text}`, async () => {
+          try { replaceList(await api.deleteListItem(l.id, i.id)); } catch (err) { toast(err.message, { type: "error" }); }
+        }, { class: "icon-btn" })))) : h("p", { class: "hint", text: "Empty list." }),
+      form);
+  }));
+}
+
+function bindLists() {
+  $("listForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = $("listName").value.trim();
+    if (!name) return;
+    try { await api.createList(name); $("listName").value = ""; refreshLists(); }
+    catch (err) { toast(err.message, { type: "error" }); }
   });
 }
 
@@ -365,6 +433,7 @@ export function init() {
   drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("over"); upload(e.dataTransfer.files); });
   bindSettings();
   bindPersonal();
+  bindLists();
   syncSettingsForm();
   app.drawer = { open, close, select };
 }

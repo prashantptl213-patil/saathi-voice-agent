@@ -24,9 +24,10 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from . import __version__, persist, pwa, security
+from . import __version__, commands, persist, pwa, security
 from .actions.engine import engine as actions_engine
 from .actions.layer import ActionSession, Outcome
+from .brief import build_brief, render_brief
 from .cards import followups as make_followups
 from .cards import make_card
 from .config import ROOT, settings
@@ -317,6 +318,15 @@ class Session:
             raw = text
             lang = self.lang_mode if self.lang_mode in ("en", "hi") else detect_lang(text)
             tm.info.update(lang=lang, input="text")
+        # instant voice controls ("ruko", "repeat that", "louder"): run in the browser, nothing saved, no model
+        cmd = None if regenerate or self.actions.gate.pending else commands.match(text)
+        if cmd and cmd.quick:
+            label = commands.QUICK_LABEL[cmd.name][1 if lang == "hi" else 0]
+            await self.send({"type": "command", "turn": tid, "name": cmd.name, "args": cmd.args, "label": label,
+                             "text": raw})
+            await self.send({"type": "status", "state": "idle", "turn": tid})
+            latency_log.info(tm.line(tid) + f" | command={cmd.name}")
+            return
         self.last_lang = lang
         cid = await self._ensure_conversation(text)
         user_msg = None
@@ -326,6 +336,13 @@ class Session:
                          "stt": stt_info, "message_id": user_msg["id"] if user_msg else None,
                          "conversation_id": cid, "regenerate": regenerate, "timings": dict(tm.marks)})
         await self.send({"type": "status", "state": "thinking", "turn": tid})
+
+        if cmd:   # timer / morning brief: answered here, saved like any reply
+            out = await self._command_turn(cmd, lang)
+            tm.mark("router_done")
+            tm.info.update(route=f"local:{cmd.name}", router="command")
+            await self._local_turn(tid, cid, text, lang, out, tm)
+            return
 
         llm_text = text
         if not regenerate and (actions_engine.enabled or self.actions.gate.pending or self.actions.clarifier.question):
@@ -427,6 +444,23 @@ class Session:
                          "citations": msg["meta"]["citations"] if msg else []})
         self._finish_metrics(tid, tm)
 
+    async def _command_turn(self, cmd, lang: str) -> Outcome:
+        from .tools.lists import fmt_duration, timer_result
+
+        if cmd.name == "timer":
+            secs, label = cmd.args["seconds"], cmd.args.get("label", "")
+            dur = fmt_duration(secs, lang)
+            if lang == "hi":
+                text = f"{dur} का टाइमर लगा दिया" + (f" ({label})" if label else "") + "।"
+            else:
+                text = f"Timer set for {dur}" + (f" for {label}" if label else "") + "."
+            return Outcome("reply", "command:timer", text, text, tool="set_timer", args={"seconds": secs, "label": label},
+                           result=timer_result(secs, label), engine="Saathi (instant)")
+        brief = await build_brief()
+        display, speech = render_brief(brief, lang)
+        return Outcome("reply", "command:brief", display, speech, tool="get_daily_brief", args={}, result=brief,
+                       engine="Saathi (instant)")
+
     async def _ui_action(self, tid: int, result) -> None:
         """App-control tools (app/tools/actions.py) return a ui_action for the browser to apply."""
         if isinstance(result, dict) and isinstance(result.get("ui_action"), dict):
@@ -446,6 +480,7 @@ class Session:
             if card:
                 chip["card"] = card
             await self.send({"type": "tool_result", "turn": tid, **chip})
+            await self._ui_action(tid, out.result)   # e.g. a timer starts in the browser
             chips.append(chip)
         await self.send({"type": "assistant_delta", "turn": tid, "text": display})
 
@@ -458,7 +493,7 @@ class Session:
         suggestions = make_followups([(c["name"], c["args"]) for c in chips if c["status"] == "ok"], lang)
         if suggestions:
             await self.send({"type": "followups", "turn": tid, "items": suggestions})
-        meta = {"lang": lang, "model": "FunctionGemma (local)", "route": "local", "router_ms": out.model_ms,
+        meta = {"lang": lang, "model": out.engine, "route": "local", "router_ms": out.model_ms,
                 "tools": chips, "citations": [], "error": None, "followups": suggestions}
 
         def save(interrupted: bool) -> dict:
@@ -772,6 +807,78 @@ async def export_conversation(cid: str):
     safe = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in title).strip()[:60] or "chat"
     return PlainTextResponse(md, media_type="text/markdown; charset=utf-8",
                              headers={"Content-Disposition": f'attachment; filename="{safe}.md"'})
+
+
+# -- lists ----------------------------------------------------------------------
+def _list_or_404(lid: int) -> dict:
+    lst = store.get_list(lid)
+    if not lst:
+        raise HTTPException(404, "not found")
+    return lst
+
+
+@app.get("/api/lists")
+async def get_lists():
+    return {"lists": store.lists()}
+
+
+@app.post("/api/lists")
+async def create_list(body: dict = Body(...)):
+    from .tools.lists import norm_list_name
+
+    name = norm_list_name(str(body.get("name") or ""))
+    return store.ensure_list(name, now_local())
+
+
+@app.delete("/api/lists/{lid}")
+async def delete_list(lid: int):
+    if not store.delete_list(lid):
+        raise HTTPException(404, "not found")
+    return {"deleted": lid}
+
+
+@app.post("/api/lists/{lid}/items")
+async def add_list_items(lid: int, body: dict = Body(...)):
+    from .tools.lists import split_items
+
+    _list_or_404(lid)
+    texts = split_items(str(body.get("text") or ""))
+    if not texts:
+        raise HTTPException(400, "Item text is empty")
+    store.add_list_items(lid, texts, now_local())
+    return store.get_list(lid)
+
+
+@app.patch("/api/lists/{lid}/items/{iid}")
+async def edit_list_item(lid: int, iid: int, body: dict = Body(...)):
+    _list_or_404(lid)
+    text = str(body["text"]).strip()[:120] if body.get("text") is not None else None
+    if text == "":
+        raise HTTPException(400, "Item text is empty")
+    if not store.update_list_item(iid, text=text, done=body.get("done")):
+        raise HTTPException(404, "not found")
+    return store.get_list(lid)
+
+
+@app.delete("/api/lists/{lid}/items/{iid}")
+async def delete_list_item(lid: int, iid: int):
+    _list_or_404(lid)
+    if not store.delete_list_item(iid):
+        raise HTTPException(404, "not found")
+    return store.get_list(lid)
+
+
+@app.post("/api/lists/{lid}/clear-done")
+async def clear_done_items(lid: int):
+    _list_or_404(lid)
+    store.clear_done(lid)
+    return store.get_list(lid)
+
+
+@app.get("/api/brief")
+async def morning_brief(lang: str = "en"):
+    b = await build_brief()
+    return {"brief": b, "text": render_brief(b, "hi" if lang == "hi" else "en")[0]}
 
 
 @app.get("/api/cricket")
