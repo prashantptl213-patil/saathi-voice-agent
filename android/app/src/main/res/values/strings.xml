@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Saathi</string>
+
+    <string name="setup_title">Connect to Saathi</string>
+    <string name="setup_body">Saathi runs on your own server. Enter its address.</string>
+    <string name="setup_hint">192.168.1.10:8000 or https://…</string>
+    <string name="connect">Connect</string>
+    <string name="setup_empty">Enter the server address first.</string>
+    <string name="setup_checking">Checking…</string>
+    <string name="setup_failed">Couldn\'t reach %1$s. Is the server running, and is this phone on the same Wi-Fi?</string>
+    <string name="setup_tips">Saathi on your PC: Android only allows the microphone over https. Run python scripts\\setup\\make_cert.py once, add the lines it prints and HOST=0.0.0.0 to .env, start .\\run.ps1, then enter https://&lt;your PC\'s IP&gt;:8000 here (ipconfig shows the IP).\n\nDeployed on Cloud Run? Paste its https:// address.</string>
+    <string name="trust_title">Trust this server?</string>
+    <string name="trust_body">It uses its own certificate (from make_cert.py). Only trust it if this fingerprint matches the one the script printed on your PC:\n\n%1$s</string>
+    <string name="trust">Trust</string>
+    <string name="cert_changed">The server\'s certificate isn\'t the one you trusted. If you made a new one, use Change server.</string>
+
+    <string name="offline_title">Can\'t reach Saathi</string>
+    <string name="offline_body">The server at %1$s isn\'t answering.</string>
+    <string name="retry">Try again</string>
+    <string name="change_server">Change server</string>
+
+    <string name="channel_reminders">Reminders</string>
+    <string name="reminder_title">⏰ Reminder</string>
+    <string name="snooze">Snooze 10 min</string>
+</resources>

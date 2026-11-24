@@ -168,3 +168,15 @@ def test_due_reminder_is_pushed_when_no_tab_is_open(client, st, monkeypatch):
     assert payloads == [{"kind": "reminder", "title": "⏰ Reminder", "body": "take medicine", "id": rid,
                          "text": "take medicine", "tag": f"reminder-{rid}"}]
     assert st.list_reminders() == []                                           # rang once, marked done
+
+
+def test_phone_app_marks_a_reminder_rung(client, st):
+    now = datetime.now(TZ)
+    once = st.add_reminder("call mom", now + timedelta(seconds=30), now)          # phone clock slightly ahead
+    daily = st.add_reminder("walk", now - timedelta(seconds=5), now, "daily")
+    later = st.add_reminder("later", now + timedelta(hours=3), now)
+    assert client.post(f"/api/reminders/{once}/rung").json()["rung"] is True
+    r = client.post(f"/api/reminders/{daily}/rung").json()
+    assert r["rung"] and datetime.fromisoformat(r["reminder"]["due_at"]) > now      # moved to tomorrow
+    assert client.post(f"/api/reminders/{later}/rung").json()["rung"] is False     # not due yet: untouched
+    assert {x["id"] for x in st.list_reminders()} == {daily, later}

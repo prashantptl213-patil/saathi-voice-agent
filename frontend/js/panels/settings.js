@@ -5,6 +5,7 @@ import { emit, prefs, savePrefs } from "../core/state.js";
 import { toast } from "../core/toast.js";
 import { ask, undoable } from "../core/ui.js";
 import * as push from "../features/push.js";
+import { changeServer, inApp } from "../features/android.js";
 import { renderList } from "./common.js";
 
 // ---- form fields <-> prefs
@@ -155,4 +156,6 @@ export function bindSettings() {
     } catch (e) { toast("Could not clear data: " + e.message, { type: "error" }); }
   });
   bindMemoryAndPush();
+  $("appServer").hidden = !inApp;
+  $("appServer").addEventListener("click", changeServer);
 }

@@ -10,6 +10,7 @@ Run them from the project root with the venv's Python, e.g.
 | `download_models.py` | Downloads the speech and embedding models (~2 GB, once). `--all` adds the Kokoro fallback |
 | `fetch_vendor.py` | Downloads the browser voice-detector files into `frontend/vendor/` (~14 MB, SHA-256 checked) |
 | `check_system.py` | Checks Python, packages, models and your Gemini key, and lists the models the key can use |
+| `make_cert.py` | Self-signed https certificate so phones on your Wi-Fi get the microphone (prints the `.env` lines) |
 | `make_icons.py` | Builds every app icon from `frontend/icons/logo.svg` or `--source your.png` (needs Pillow) |
 | `prune_hf_cache.py` | Removes unused model-cache files (the Docker build uses it) |
 

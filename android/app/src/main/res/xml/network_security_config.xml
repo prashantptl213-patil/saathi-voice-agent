@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Saathi usually runs on your own PC over plain http on the home Wi-Fi, so cleartext has to be allowed.
+     A deployed server (Cloud Run) uses https anyway. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

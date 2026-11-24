@@ -184,6 +184,9 @@ class Settings:
     # --- server ---
     host: str = field(default_factory=lambda: _env("HOST", "127.0.0.1"))
     port: int = field(default_factory=lambda: _int("PORT", 8000))
+    # https on your own network, so phones can use the mic (scripts/setup/make_cert.py writes both files)
+    ssl_certfile: str = field(default_factory=lambda: _env("SSL_CERTFILE", ""))
+    ssl_keyfile: str = field(default_factory=lambda: _env("SSL_KEYFILE", ""))
     preload_models: bool = field(default_factory=lambda: _bool("PRELOAD_MODELS", True))
     log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO").upper())
 

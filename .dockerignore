@@ -28,3 +28,6 @@ frontend/vendor/
 
 # documentation is not needed in the image
 docs/
+
+# the Android app is built separately
+android/

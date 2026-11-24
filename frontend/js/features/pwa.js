@@ -1,6 +1,7 @@
 // PWA + phone helpers: service worker, install prompt, screen wake lock, microphone permission screens.
 import { $ } from "../core/dom.js";
 import { prefs, savePrefs } from "../core/state.js";
+import { inApp } from "./android.js";
 
 // ------------------------------------------------------------------ where are we running?
 // A Trusted Web Activity (the Android app) opens start_url "/?source=twa" with referrer android-app://<package>.
@@ -9,7 +10,7 @@ try {
   if (params.get("source") === "twa" || document.referrer.startsWith("android-app://")) sessionStorage.setItem("saathi.twa", "1");
 } catch (_) { /* storage blocked */ }
 export const isTwa = (() => { try { return sessionStorage.getItem("saathi.twa") === "1"; } catch (_) { return false; } })();
-export const isStandalone = isTwa || matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+export const isStandalone = inApp || isTwa || matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 export const isAndroid = /Android/i.test(navigator.userAgent);
 if (isStandalone) document.documentElement.classList.add("standalone");
 

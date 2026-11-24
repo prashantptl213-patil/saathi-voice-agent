@@ -28,6 +28,7 @@ data/*.db
 data/*.db-*
 data/voice_check/
 data/notepad/
+data/certs/
 data/docs/*
 !data/docs/about-me.md
 
@@ -44,7 +45,7 @@ hf_cache/
 *.apk
 *.aab
 *.idx
-android/
+android/app/build/
 twa/
 mobile/android/app/build/
 mobile/node_modules/

@@ -25,3 +25,6 @@ backup-*/
 # fetched at build time by the Dockerfile
 frontend/vendor/
 docs/
+
+# the Android app is built separately
+android/

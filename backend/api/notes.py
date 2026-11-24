@@ -96,6 +96,13 @@ async def snooze_reminder(rid: int, body: dict = Body(default={})):
     return storage.db.get_reminder(new)
 
 
+@router.post("/api/reminders/{rid}/rung")
+async def reminder_rung(rid: int):
+    """The Android app rang this reminder itself: mark it done, or move a repeating one to its next time."""
+    rung = storage.db.pop_due_reminders(now_local(), only_id=rid)
+    return {"rung": bool(rung), "reminder": storage.db.get_reminder(rid)}
+
+
 @router.patch("/api/reminders/{rid}")
 async def edit_reminder(rid: int, body: dict = Body(...)):
     text = str(body["text"]).strip()[:500] if body.get("text") is not None else None

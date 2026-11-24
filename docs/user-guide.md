@@ -133,6 +133,12 @@ With the optional **voice actions** turned on ([actions.md](actions.md)), Saathi
 Put PDF, DOCX, TXT, MD, CSV or JSON files in `data/docs/` (or upload them from the panel), then ask about them.
 Answers cite the file and page. `data/docs/about-me.md` is a sample to edit or delete.
 
+## Android app
+
+`android/` has a native app: the same Saathi screen, plus reminders that ring from the phone even when the server
+is asleep. See [android/README.md](../android/README.md) to build it and connect it to your server (the mic needs
+https: Cloud Run, or `scripts\setup\make_cert.py` for a server on your PC).
+
 ## Install as an app (phone or desktop)
 
 Saathi is a Progressive Web App:

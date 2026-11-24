@@ -1,6 +1,7 @@
 // Reminder notifications when Saathi isn't open (Web Push). The server side is backend/services/push.py; the service worker
 // (sw.js) shows the notification and handles "Snooze 10 min".
 import { api } from "../core/api.js";
+import { inApp } from "./android.js";
 
 function keyBytes(b64) {
   const pad = "=".repeat((4 - (b64.length % 4)) % 4);
@@ -16,6 +17,7 @@ async function registration() {
 
 /** { supported, permission, subscribed, serverReady, reason } */
 export async function status() {
+  if (inApp) return { supported: false, reason: "The Android app rings reminders itself, even when this screen is closed." };
   if (!supported()) return { supported: false, reason: "This browser doesn't support notifications. On iPhone, install Saathi to the Home Screen first." };
   const server = await api.pushKey().catch(() => ({ available: false, reason: "Server not reachable" }));
   const reg = await registration().catch(() => null);

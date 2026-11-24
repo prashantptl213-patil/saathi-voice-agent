@@ -37,7 +37,8 @@ async def lifespan(_app: FastAPI):
         threading.Thread(target=load_models, daemon=True).start()
     task = asyncio.create_task(reminder_loop())
     sync_task = asyncio.create_task(persist.sync_loop()) if persist.enabled() else None
-    log.info("Saathi %s - open http://%s:%s in Chrome/Edge (login %s)", __version__, settings.host, settings.port,
+    log.info("Saathi %s - open %s://%s:%s in Chrome/Edge (login %s)", __version__,
+             "https" if settings.ssl_certfile else "http", settings.host, settings.port,
              "ON" if security.auth_enabled() else "off")
     yield
     task.cancel()
@@ -74,7 +75,8 @@ def run() -> None:
     # the real client IP and cookies know the page is HTTPS. Pings keep idle WebSockets alive through proxies.
     uvicorn.run("backend.main:app", host=settings.host, port=settings.port, reload=False,
                 ws_max_size=(settings.max_audio_s * 16000 * 4) + 65536, ws_ping_interval=20, ws_ping_timeout=30,
-                proxy_headers=True, forwarded_allow_ips="*", log_level=settings.log_level.lower())
+                proxy_headers=True, forwarded_allow_ips="*", log_level=settings.log_level.lower(),
+                ssl_certfile=settings.ssl_certfile or None, ssl_keyfile=settings.ssl_keyfile or None)
 
 
 if __name__ == "__main__":

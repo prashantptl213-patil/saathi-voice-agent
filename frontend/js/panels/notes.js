@@ -3,6 +3,7 @@ import { api } from "../core/api.js";
 import { $, h, iconBtn } from "../core/dom.js";
 import { toast } from "../core/toast.js";
 import { copyText, undoable } from "../core/ui.js";
+import { remindersChanged } from "../features/android.js";
 import { itemActions, renderList } from "./common.js";
 
 let notes = [], reminders = [];
@@ -30,6 +31,7 @@ export async function refreshPersonal() {
     notes = n.notes;
     reminders = r.reminders;
   } catch { return; }
+  remindersChanged();
   // a reminder ringing refreshes this panel; don't wipe an edit in progress
   if (!$("reminderList").querySelector(".item-edit")) renderReminders();
   if (!$("noteList").querySelector(".item-edit")) renderNotes();

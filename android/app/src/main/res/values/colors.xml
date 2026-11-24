@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- same palette as the web app ("Saffron Studio") -->
+    <color name="saffron">#EA6A1F</color>
+    <color name="paper">#FBF8F4</color>
+    <color name="ink">#2B2118</color>
+    <color name="muted">#7A6A5C</color>
+</resources>

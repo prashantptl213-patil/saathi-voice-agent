@@ -28,6 +28,7 @@ paid services.
 - **Optional voice actions with FunctionGemma-270M** (on-device): "switch to dark mode", "scroll down",
   "fill the email field with …", "click save" run as checked actions without Gemini, with confirmation for
   risky ones and undo. See [docs/actions.md](docs/actions.md).
+- **Native Android app** (`android/`) with reminders that ring from the phone itself.
 - **Installable app (PWA)** for Android and desktop, with an offline page and a phone-friendly layout.
 - **Ready to deploy**: Docker image, optional password login, and a low-cost Google Cloud Run script.
 

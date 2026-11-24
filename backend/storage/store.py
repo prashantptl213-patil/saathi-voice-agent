@@ -247,12 +247,15 @@ class Store:
             c.execute("DELETE FROM lists")
             c.execute("DELETE FROM memories")
 
-    def pop_due_reminders(self, now: datetime) -> list[dict]:
+    def pop_due_reminders(self, now: datetime, only_id: int | None = None) -> list[dict]:
         """Return pending reminders whose time has come: one-off ones are marked done, repeating ones move to
-        their next time."""
+        their next time. `only_id` handles one reminder the phone app has just rung (its clock may be a bit ahead)."""
         out = []
+        sql, args = "SELECT * FROM reminders WHERE status='pending'", ()
+        if only_id is not None:
+            sql, args, now = sql + " AND id=?", (only_id,), now + timedelta(minutes=2)
         with self._lock, self._conn() as c:
-            for r in c.execute("SELECT * FROM reminders WHERE status='pending'").fetchall():
+            for r in c.execute(sql, args).fetchall():
                 try:
                     due = datetime.fromisoformat(r["due_at"])
                 except ValueError:

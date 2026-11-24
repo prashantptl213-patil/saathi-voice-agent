@@ -72,6 +72,14 @@ See [actions.md](actions.md). The older `ROUTER_*` names still work.
 | `ACTIONS_MAX_NEW_TOKENS` / `ACTIONS_MAX_WORDS` | `128` / `30` | Generation limit; longer requests skip the model |
 | `HF_TOKEN` | empty | Hugging Face token for the gated model |
 
+## HTTPS on your own network
+
+| Variable | Default | What it does |
+|---|---|---|
+| `SSL_CERTFILE` / `SSL_KEYFILE` | empty | Serve https with this certificate. Phones need https for the microphone. `python scripts\setup\make_cert.py` makes a self-signed pair and prints these lines |
+
+Use it with `HOST=0.0.0.0` so other devices on the Wi-Fi can connect. Cloud Run already gives you https; leave these empty there.
+
 ## Notifications (Web Push)
 
 | Variable | Default | What it does |
