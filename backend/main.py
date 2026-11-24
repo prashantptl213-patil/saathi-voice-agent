@@ -31,15 +31,29 @@ log = logging.getLogger("server")
 FRONTEND = ROOT / "frontend"
 
 
+def _lan_ips() -> list[str]:
+    """This PC's address on the local network (what a phone on the same Wi-Fi would use)."""
+    import socket
+
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("8.8.8.8", 80))   # picks the outgoing interface; nothing is sent
+            return [s.getsockname()[0]]
+    except OSError:
+        return []
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     if settings.preload_models:
         threading.Thread(target=load_models, daemon=True).start()
     task = asyncio.create_task(reminder_loop())
     sync_task = asyncio.create_task(persist.sync_loop()) if persist.enabled() else None
-    log.info("Saathi %s - open %s://%s:%s in Chrome/Edge (login %s)", __version__,
-             "https" if settings.ssl_certfile else "http", settings.host, settings.port,
-             "ON" if security.auth_enabled() else "off")
+    scheme = "https" if settings.ssl_certfile else "http"
+    # 0.0.0.0 means "listen everywhere", it isn't an address a browser can open
+    hosts = ["127.0.0.1", *_lan_ips()] if settings.host in ("0.0.0.0", "::") else [settings.host]
+    log.info("Saathi %s - open %s in Chrome/Edge (login %s)", __version__,
+             " or ".join(f"{scheme}://{h}:{settings.port}" for h in hosts), "ON" if security.auth_enabled() else "off")
     yield
     task.cancel()
     if sync_task:
