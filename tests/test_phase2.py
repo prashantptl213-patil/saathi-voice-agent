@@ -5,8 +5,10 @@ from datetime import timedelta
 
 import pytest
 
-from app.commands import match, parse_duration
-from app.config import settings
+from backend import storage
+from backend.agent.commands import match, parse_duration
+from backend.core.config import settings
+from backend.ws import session
 
 
 # -- commands ------------------------------------------------------------------------------------
@@ -49,12 +51,12 @@ def test_parse_duration():
 # -- lists ---------------------------------------------------------------------------------------
 @pytest.fixture
 def lists_store(monkeypatch, tmp_path):
-    from app.tools import builtin, lists
-    from app.tools.store import Store
+    from backend.storage.store import Store
+    from backend.tools import lists
 
     st = Store(tmp_path / "s.db")
-    monkeypatch.setattr(builtin, "store", st)
-    monkeypatch.setattr(lists, "store", st)
+    monkeypatch.setattr(storage, "db", st)
+    monkeypatch.setattr(storage, "db", st)
     return st, lists
 
 
@@ -82,10 +84,10 @@ def test_list_tools(lists_store):
 def test_lists_api(lists_store, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from app import main
+    from backend import main
 
     st, _ = lists_store
-    monkeypatch.setattr(main, "store", st)
+    monkeypatch.setattr(storage, "db", st)
     monkeypatch.setattr(settings, "app_password", "")
     c = TestClient(main.app)
     lst = c.post("/api/lists", json={"name": "Groceries list"}).json()
@@ -104,11 +106,11 @@ def test_lists_api(lists_store, monkeypatch):
 
 # -- brief -------------------------------------------------------------------------------------------
 def test_brief(lists_store, monkeypatch):
-    from app import brief
-    from app.tools import builtin
+    from backend.agent import brief
+    from backend.tools import builtin
 
     st, L = lists_store
-    monkeypatch.setattr(brief, "store", st)
+    monkeypatch.setattr(storage, "db", st)
     now = builtin.now_local()
 
     async def fake_call(name, args):
@@ -135,16 +137,17 @@ def test_brief(lists_store, monkeypatch):
 def ws_app(monkeypatch, tmp_path, lists_store):
     from fastapi.testclient import TestClient
 
-    from app import brief, main
-    from app.conversations import ConversationStore
+    from backend import main
+    from backend.agent import brief
+    from backend.storage.conversations import ConversationStore
 
     st, _ = lists_store
     monkeypatch.setattr(settings, "app_password", "")
     monkeypatch.setattr(settings, "enable_function_actions", False)
-    monkeypatch.setattr(main, "conv_store", ConversationStore(tmp_path / "c.db", settings.timezone))
-    monkeypatch.setattr(main, "store", st)
-    monkeypatch.setattr(brief, "store", st)
-    monkeypatch.setattr(main.tts, "synth", lambda *a, **k: None)
+    monkeypatch.setattr(storage, "chats", ConversationStore(tmp_path / "c.db", settings.timezone))
+    monkeypatch.setattr(storage, "db", st)
+    monkeypatch.setattr(storage, "db", st)
+    monkeypatch.setattr(session.tts, "synth", lambda *a, **k: None)
 
     async def no_weather(name, args):
         return {"error": "offline"}
@@ -154,7 +157,7 @@ def ws_app(monkeypatch, tmp_path, lists_store):
     async def gemini(conv, text, **kw):
         calls.append(text)
         yield {"type": "text", "text": "Gemini here."}
-    monkeypatch.setattr(main.agent, "respond", gemini)
+    monkeypatch.setattr(session.agent, "respond", gemini)
     return TestClient(main.app), main, calls
 
 
@@ -178,7 +181,7 @@ def test_quick_command_is_instant_and_not_saved(ws_app):
         assert not any(e["type"] == "transcript" for e in ev) and not calls     # no chat bubble, no Gemini
         ev = _send(ws, "awaaz kam karo", lambda m: m["type"] == "status" and m["state"] == "idle")
         assert next(e for e in ev if e["type"] == "command")["label"] == "आवाज़ कम की"
-    assert main.conv_store.list() == []                                            # nothing saved
+    assert storage.chats.list() == []                                            # nothing saved
 
 
 def test_timer_and_brief_turns(ws_app):

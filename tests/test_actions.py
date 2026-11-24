@@ -1,8 +1,8 @@
 """App / PC tools that Gemini can call (app/tools/actions.py)."""
 import pytest
 
-from app.config import settings
-from app.tools import actions
+from backend.core.config import settings
+from backend.tools import app_control as actions
 
 
 def test_ui_tools_return_browser_actions():

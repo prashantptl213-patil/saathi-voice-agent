@@ -9,9 +9,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import __version__, pwa  # noqa: E402
-from app.config import settings  # noqa: E402
-from app.main import app  # noqa: E402
+from backend import __version__  # noqa: E402
+from backend.api import pwa
+from backend.core.config import settings  # noqa: E402
+from backend.main import app  # noqa: E402
 
 STATIC = Path(__file__).resolve().parent.parent / "static"
 

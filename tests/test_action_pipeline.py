@@ -3,8 +3,10 @@ import json
 
 import pytest
 
-from app.actions import engine as E
-from app.config import settings
+from backend import storage
+from backend.actions import engine as E
+from backend.core.config import settings
+from backend.ws import session
 
 
 def call(name, body=""):
@@ -15,23 +17,22 @@ def call(name, body=""):
 def app_client(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
 
-    from app import main
-    from app.conversations import ConversationStore
-    from app.tools import builtin
-    from app.tools.store import Store
+    from backend import main
+    from backend.storage.conversations import ConversationStore
+    from backend.storage.store import Store
 
     monkeypatch.setattr(settings, "app_password", "")
     monkeypatch.setattr(settings, "enable_function_actions", True)
     monkeypatch.setattr(E.engine, "status", "ready")
-    monkeypatch.setattr(main, "conv_store", ConversationStore(tmp_path / "c.db", settings.timezone))
-    monkeypatch.setattr(builtin, "store", Store(tmp_path / "s.db"))
-    monkeypatch.setattr(main.tts, "synth", lambda *a, **k: None)
+    monkeypatch.setattr(storage, "chats", ConversationStore(tmp_path / "c.db", settings.timezone))
+    monkeypatch.setattr(storage, "db", Store(tmp_path / "s.db"))
+    monkeypatch.setattr(session.tts, "synth", lambda *a, **k: None)
     gemini_calls = []
 
     async def fake_respond(conv, text, **kw):
         gemini_calls.append(text)
         yield {"type": "text", "text": "Here is a joke from Gemini."}
-    monkeypatch.setattr(main.agent, "respond", fake_respond)
+    monkeypatch.setattr(session.agent, "respond", fake_respond)
     return TestClient(main.app), main, gemini_calls
 
 
@@ -80,12 +81,11 @@ def test_local_note_then_gemini_keeps_history(app_client, monkeypatch):
         ws.receive_text()
         ev = turn(ws, "note karo doodh lana hai")
         assert reply(ev).startswith("नोट सेव कर दिया")                    # Hinglish in -> Devanagari reply
-        from app.tools import builtin
-        assert builtin.store.list_notes()[0]["text"] == "doodh lana hai" and not gemini_calls
+        assert storage.db.list_notes()[0]["text"] == "doodh lana hai" and not gemini_calls
         ev = turn(ws, "Tell me a joke")                                  # no action words -> Gemini, unchanged
         assert ev[-1].get("route") is None and gemini_calls == ["Tell me a joke"]
-        session = next(iter(main.sessions))
-        assert [c.role for c in session.conv.contents][:2] == ["user", "model"]   # local turn is in Gemini's context
+        s = next(iter(session.sessions))
+        assert [c.role for c in s.conv.contents][:2] == ["user", "model"]   # local turn is in Gemini's context
 
 
 def test_submit_needs_confirmation(app_client, monkeypatch):
@@ -163,12 +163,12 @@ def test_gemini_app_tool_reaches_the_browser(app_client, monkeypatch):
     model_says(monkeypatch, "")
 
     async def gemini_with_tool(conv, text, **kw):
-        from app.tools import registry
+        from backend.tools import registry
         yield {"type": "tool", "call": 0, "name": "open_website", "args": {"site": "youtube"}}
         yield {"type": "tool_result", "call": 0, "name": "open_website",
                "result": await registry.call("open_website", {"site": "youtube"})}
         yield {"type": "text", "text": "Opening YouTube."}
-    monkeypatch.setattr(main.agent, "respond", gemini_with_tool)
+    monkeypatch.setattr(session.agent, "respond", gemini_with_tool)
     with client.websocket_connect("/ws") as ws:
         ws.receive_text()
         ev = turn(ws, "can you put on some youtube for me")

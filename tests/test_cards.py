@@ -1,7 +1,10 @@
 """Rich cards and follow-up suggestions (app/cards.py), and that both reach the browser."""
 import json
 
-from app.cards import followups, make_card, weather_icon
+from backend import storage
+from backend.agent.cards import followups, make_card, weather_icon
+from backend.api import system
+from backend.ws import session
 
 WEATHER = {"source": "Open-Meteo", "place": "Pune, Maharashtra, India",
            "now": {"condition": "partly cloudy", "temp_c": 24.4, "feels_like_c": 25.1, "humidity_pct": 61, "wind_kmh": 9.6},
@@ -44,20 +47,20 @@ def test_followups():
 def test_cards_and_followups_reach_the_browser(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
 
-    from app import main
-    from app.config import settings
-    from app.conversations import ConversationStore
+    from backend import main
+    from backend.core.config import settings
+    from backend.storage.conversations import ConversationStore
 
     monkeypatch.setattr(settings, "app_password", "")
     monkeypatch.setattr(settings, "enable_function_actions", False)
-    monkeypatch.setattr(main, "conv_store", ConversationStore(tmp_path / "c.db", settings.timezone))
-    monkeypatch.setattr(main.tts, "synth", lambda *a, **k: None)
+    monkeypatch.setattr(storage, "chats", ConversationStore(tmp_path / "c.db", settings.timezone))
+    monkeypatch.setattr(session.tts, "synth", lambda *a, **k: None)
 
     async def gemini(conv, text, **kw):
         yield {"type": "tool", "call": 0, "name": "get_weather", "args": {"location": "Pune"}}
         yield {"type": "tool_result", "call": 0, "name": "get_weather", "result": WEATHER}
         yield {"type": "text", "text": "Partly cloudy, 24 degrees."}
-    monkeypatch.setattr(main.agent, "respond", gemini)
+    monkeypatch.setattr(session.agent, "respond", gemini)
     with TestClient(main.app).websocket_connect("/ws") as ws:
         ws.receive_text()
         ws.send_text(json.dumps({"type": "text", "text": "weather in pune"}))
@@ -69,15 +72,15 @@ def test_cards_and_followups_reach_the_browser(monkeypatch, tmp_path):
     fu = next(e for e in events if e["type"] == "followups")
     assert fu["items"][0] == "Tomorrow's weather in Pune?"
     assert events.index(fu) < len(events) - 1                         # sent before the turn ends (while speaking)
-    saved = main.conv_store.messages(events[-1]["conversation_id"])[-1]["meta"]
+    saved = storage.chats.messages(events[-1]["conversation_id"])[-1]["meta"]
     assert saved["followups"] == fu["items"] and saved["tools"][0]["card"]["place"] == "Pune"
 
 
 def test_cricket_refresh_endpoint(monkeypatch):
     from fastapi.testclient import TestClient
 
-    from app import main
-    from app.config import settings
+    from backend import main
+    from backend.core.config import settings
 
     monkeypatch.setattr(settings, "app_password", "")
     seen = {}
@@ -85,7 +88,7 @@ def test_cricket_refresh_endpoint(monkeypatch):
     async def fake_call(name, args):
         seen.update(name=name, args=args)
         return {"source": "CricAPI", "matches": [{"match": "IND vs AUS", "status": "live", "score": ["IND: 50/1"]}]}
-    monkeypatch.setattr(main.registry, "call", fake_call)
+    monkeypatch.setattr(system.registry, "call", fake_call)
     r = TestClient(main.app).get("/api/cricket", params={"q": "india"}).json()
     assert seen == {"name": "get_cricket_scores", "args": {"query": "india"}}
     assert r["card"]["matches"][0]["score"] == ["IND: 50/1"]

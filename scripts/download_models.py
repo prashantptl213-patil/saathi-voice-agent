@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.config import settings  # noqa: E402
+from backend.core.config import settings  # noqa: E402
 
 
 def step(label, fn):
@@ -31,8 +31,8 @@ def main() -> None:
     ap.add_argument("--all", action="store_true", help="also download the Kokoro fallback TTS")
     args = ap.parse_args()
 
-    from app.stt import STT
-    from app.tts import TTS
+    from backend.voice.stt import STT
+    from backend.voice.tts import TTS
 
     stt_engine = settings.stt_engine
     step(f"STT ({stt_engine}): download, convert and warm up", lambda: STT(stt_engine).load(stt_engine))
@@ -45,7 +45,7 @@ def main() -> None:
                                                   "voices/bf_*.pt", "voices/bm_*.pt", "voices/h*.pt"]))
 
     def emb():
-        from app.rag import rag
+        from backend.agent.rag import rag
         rag.embed(["test"], is_query=True)
     step(f"Embeddings ({settings.embed_model})", emb)
 

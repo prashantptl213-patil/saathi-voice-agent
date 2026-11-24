@@ -4,9 +4,11 @@ import json
 import numpy as np
 import pytest
 
-from app.commands import match
-from app.config import settings
-from app.wake import split_wake
+from backend import storage
+from backend.agent.commands import match
+from backend.core.config import settings
+from backend.voice.wake import split_wake
+from backend.ws import session
 
 
 # -- wake word --------------------------------------------------------------------------------------------
@@ -56,14 +58,14 @@ def test_translate_with_content_is_not_a_command():
 def ws_app(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
 
-    from app import main
-    from app.conversations import ConversationStore
-    from app.stt import STTResult
+    from backend import main
+    from backend.storage.conversations import ConversationStore
+    from backend.voice.stt import STTResult
 
     monkeypatch.setattr(settings, "app_password", "")
     monkeypatch.setattr(settings, "enable_function_actions", False)
-    monkeypatch.setattr(main, "conv_store", ConversationStore(tmp_path / "c.db", settings.timezone))
-    monkeypatch.setattr(main.tts, "synth", lambda *a, **k: None)
+    monkeypatch.setattr(storage, "chats", ConversationStore(tmp_path / "c.db", settings.timezone))
+    monkeypatch.setattr(session.tts, "synth", lambda *a, **k: None)
     heard: list[str] = []      # what the fake speech-to-text "hears", one per call
     stt_calls: list[int] = []
 
@@ -72,7 +74,7 @@ def ws_app(monkeypatch, tmp_path):
         text = heard.pop(0)
         return STTResult(text=text, raw=text, lang="hi" if any("ऀ" <= c <= "ॿ" for c in text) else "en",
                          engine="fake")
-    monkeypatch.setattr(main.stt, "transcribe", fake_stt)
+    monkeypatch.setattr(session.stt, "transcribe", fake_stt)
     gemini, translations = [], []
 
     async def respond(conv, text, **kw):
@@ -82,8 +84,8 @@ def ws_app(monkeypatch, tmp_path):
     async def translate(text, target="auto"):
         translations.append((text, target))
         return "नमस्ते, आप कैसे हैं?" if target != "en" else "Hello, how are you?"
-    monkeypatch.setattr(main.agent, "respond", respond)
-    monkeypatch.setattr(main.agent, "translate", translate)
+    monkeypatch.setattr(session.agent, "respond", respond)
+    monkeypatch.setattr(session.agent, "translate", translate)
     return TestClient(main.app), main, heard, stt_calls, gemini, translations
 
 
@@ -121,7 +123,7 @@ def test_wake_word_gate(ws_app):
         _audio(ws, wake=False)
         _until(ws, lambda m: m["type"] == "assistant_done")
         assert gemini[-1] == "and another one"
-    assert [m["text"] for m in main.conv_store.messages(main.conv_store.list()[0]["id"]) if m["role"] == "user"] == \
+    assert [m["text"] for m in storage.chats.messages(storage.chats.list()[0]["id"]) if m["role"] == "user"] == \
         ["tell me a joke", "and another one"]                   # the ignored phrases were never saved
 
 

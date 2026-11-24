@@ -9,7 +9,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.text_utils import SentenceChunker, clean_for_speech, is_garbage_transcript, is_hindi  # noqa: E402
+from backend.core.text import SentenceChunker, clean_for_speech, is_garbage_transcript, is_hindi  # noqa: E402
 
 
 def test_is_hindi():
@@ -51,7 +51,7 @@ def test_garbage():
 
 
 def test_rag_hybrid(tmp_path):
-    from app.rag import RAG, chunk_text
+    from backend.agent.rag import RAG, chunk_text
 
     vocab = ["rent", "gym", "office", "wedding", "cricket"]
 
@@ -81,7 +81,7 @@ def test_rag_hybrid(tmp_path):
 
 
 def test_store_and_reminders(tmp_path):
-    from app.tools.store import Store
+    from backend.storage.store import Store
 
     tz = ZoneInfo("Asia/Kolkata")
     s = Store(tmp_path / "t.db")
@@ -97,7 +97,7 @@ def test_store_and_reminders(tmp_path):
 
 
 def test_parse_due():
-    from app.tools.builtin import _parse_due
+    from backend.tools.builtin import _parse_due
 
     tz = ZoneInfo("Asia/Kolkata")
     now = datetime.now(tz)
@@ -110,7 +110,7 @@ def test_parse_due():
 
 
 def test_registry_dispatch():
-    from app.tools import registry
+    from backend.tools import registry
 
     r = asyncio.run(registry.call("get_current_datetime", {"timezone": "Asia/Kolkata", "junk": 1}))
     assert "datetime" in r

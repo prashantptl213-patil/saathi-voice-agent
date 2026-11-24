@@ -10,14 +10,16 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from backend import storage
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.actions import engine as E  # noqa: E402
-from app.actions import registry as reg  # noqa: E402
-from app.actions.gate import Clarifier, ConfirmationGate, is_no, is_yes  # noqa: E402
-from app.actions.parser import ParseError, parse, parse_calls  # noqa: E402
-from app.actions.replies import render, when_en, when_hi  # noqa: E402
-from app.actions.validator import (  # noqa: E402
+from backend.actions import engine as E  # noqa: E402
+from backend.actions import registry as reg  # noqa: E402
+from backend.actions.gate import Clarifier, ConfirmationGate, is_no, is_yes  # noqa: E402
+from backend.actions.parser import ParseError, parse, parse_calls  # noqa: E402
+from backend.actions.replies import render, when_en, when_hi  # noqa: E402
+from backend.actions.validator import (  # noqa: E402
     ActionRateLimiter,
     _city_grounded,
     check_meaning,
@@ -26,7 +28,7 @@ from app.actions.validator import (  # noqa: E402
     url_allowed,
     validate_schema,
 )
-from app.config import settings  # noqa: E402
+from backend.core.config import settings  # noqa: E402
 
 TZ = ZoneInfo("Asia/Kolkata")
 A = reg.ACTIONS
@@ -189,7 +191,7 @@ def test_meaning_reminder():
 
 
 def test_meaning_weather_and_ids(monkeypatch):
-    from app.tools import builtin
+    from backend.tools import builtin
 
     async def fake_geocode(client, loc):
         return {"name": "Pune", "latitude": 18.5, "longitude": 73.8} if loc.lower() == "pune" else None
@@ -198,7 +200,7 @@ def test_meaning_weather_and_ids(monkeypatch):
     assert ok and extra["place"]["name"] == "Pune"
     assert meaning("get_weather", {"location": "Atlantis"}, "weather in atlantis")[1] == "city_not_found"
     assert meaning("get_weather", {"location": "London"}, "mausam batao")[1] == "location_not_in_text"
-    monkeypatch.setattr(builtin.store, "list_reminders", lambda: [{"id": 4}])
+    monkeypatch.setattr(storage.db, "list_reminders", lambda: [{"id": 4}])
     assert meaning("cancel_reminder", {"reminder_id": 4}, "cancel reminder 4")[0]
     assert meaning("cancel_reminder", {"reminder_id": 9}, "cancel reminder 9")[1] == "unknown_reminder_id"
 

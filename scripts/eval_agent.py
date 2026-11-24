@@ -78,9 +78,9 @@ async def main() -> None:
     ap.add_argument("--only", type=int, default=0, help="run the first N cases")
     args = ap.parse_args()
 
-    from app.llm import Conversation, agent
-    from app.text_utils import DEVANAGARI, detect_lang, is_hindi
-    from app.tools import registry
+    from backend.agent.llm import Conversation, agent
+    from backend.core.text import DEVANAGARI, detect_lang, is_hindi
+    from backend.tools import registry
 
     if not args.live:
         real_call = registry.call

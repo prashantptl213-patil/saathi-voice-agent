@@ -22,8 +22,8 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app.evalkit import pick_reference, wer_cer  # noqa: E402
-from app.stt import STT  # noqa: E402
+from backend.voice.stt import STT  # noqa: E402
+from scripts.eval.evalkit import pick_reference, wer_cer  # noqa: E402
 
 LANGS = ("en", "hi", "hinglish")
 

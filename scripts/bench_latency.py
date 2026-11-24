@@ -37,7 +37,7 @@ def pct(vals: list[float], q: float) -> float:
 
 
 async def one_turn(audio, args, stt, tts, agent, Conversation, SentenceChunker):
-    from app.text_utils import detect_lang
+    from backend.core.text import detect_lang
 
     t0 = time.perf_counter()
     ms = lambda: int((time.perf_counter() - t0) * 1000)  # noqa: E731
@@ -104,10 +104,10 @@ async def main() -> None:
 
     from eval_stt import read_wav
 
-    from app.llm import Conversation, agent
-    from app.stt import STT
-    from app.text_utils import SentenceChunker
-    from app.tts import TTS
+    from backend.agent.llm import Conversation, agent
+    from backend.core.text import SentenceChunker
+    from backend.voice.stt import STT
+    from backend.voice.tts import TTS
 
     wavs = sorted((ROOT / "tests/audio").glob(args.glob))
     if not wavs:

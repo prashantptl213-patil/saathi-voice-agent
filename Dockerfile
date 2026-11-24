@@ -27,7 +27,7 @@ ENV HF_HOME=/models/hf MODELS_DIR=/models \
     STT_ENGINE=hybrid TTS_ENGINE=supertonic FILLER_AUDIO=0 \
     DOCS_DIR=/tmp/docs INDEX_DIR=/tmp/index DB_PATH=/tmp/build.db PYTHONUTF8=1
 WORKDIR /build
-COPY app app
+COPY backend backend
 COPY scripts/download_models.py scripts/prune_hf_cache.py scripts/
 RUN mkdir -p /models \
  && if [ "$PRELOAD" = "1" ]; then \
@@ -53,7 +53,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
 COPY --from=deps /opt/venv /opt/venv
 COPY --from=models --chown=saathi:saathi /models /models
 WORKDIR /app
-COPY app app
+COPY backend backend
 COPY static static
 COPY --from=vendor /build/static/vendor static/vendor
 COPY data/docs/about-me.md sample/about-me.md
@@ -70,4 +70,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD python -c "import os,urllib.request;urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\",\"8080\")}/healthz',timeout=4)" || exit 1
 # entrypoint fixes /data ownership (hosting disks are often mounted as root), then drops to the non-root user
 ENTRYPOINT ["/entrypoint.sh"]
-CMD ["python", "-m", "app.main"]
+CMD ["python", "-m", "backend.main"]

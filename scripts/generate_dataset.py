@@ -30,8 +30,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.actions import registry as reg  # noqa: E402
-from app.actions.engine import DEV_PROMPT  # noqa: E402
+from backend.actions import registry as reg  # noqa: E402
+from backend.actions.engine import DEV_PROMPT  # noqa: E402
 
 # ----------------------------------------------------------------------------- slot values: (spoken, value)
 FIELDS = [("email", "email"), ("email address", "email address"), ("phone number", "phone number"), ("name", "name"),

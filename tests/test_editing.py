@@ -5,32 +5,33 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.config import settings
+from backend import storage
+from backend.core.config import settings
+from backend.ws import session
 
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
     from fastapi.testclient import TestClient
 
-    from app import main
-    from app.conversations import ConversationStore
-    from app.tools import builtin
-    from app.tools.store import Store
+    from backend import main
+    from backend.storage.conversations import ConversationStore
+    from backend.storage.store import Store
 
     monkeypatch.setattr(settings, "app_password", "")
     monkeypatch.setattr(settings, "enable_function_actions", False)
     cs = ConversationStore(tmp_path / "c.db", settings.timezone)
     st = Store(tmp_path / "s.db")
-    monkeypatch.setattr(main, "conv_store", cs)
-    monkeypatch.setattr(main, "store", st)
-    monkeypatch.setattr(builtin, "store", st)
-    monkeypatch.setattr(main.tts, "synth", lambda *a, **k: None)
+    monkeypatch.setattr(storage, "chats", cs)
+    monkeypatch.setattr(storage, "db", st)
+    monkeypatch.setattr(storage, "db", st)
+    monkeypatch.setattr(session.tts, "synth", lambda *a, **k: None)
     calls = []
 
     async def fake_respond(conv, text, **kw):
         calls.append(text)
         yield {"type": "text", "text": f"reply to {text}"}
-    monkeypatch.setattr(main.agent, "respond", fake_respond)
+    monkeypatch.setattr(session.agent, "respond", fake_respond)
     return TestClient(main.app), cs, calls
 
 

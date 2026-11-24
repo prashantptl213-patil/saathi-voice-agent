@@ -4,8 +4,8 @@ import json
 import httpx
 import pytest
 
-from app.actions import model_client as M
-from app.actions.parser import parse
+from backend.actions import model_client as M
+from backend.actions.parser import parse
 
 
 def _client(cls, handler):

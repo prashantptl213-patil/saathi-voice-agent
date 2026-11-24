@@ -9,9 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fastapi.testclient import TestClient  # noqa: E402
 from starlette.websockets import WebSocketDisconnect  # noqa: E402
 
-from app import security  # noqa: E402
-from app.config import settings  # noqa: E402
-from app.main import app  # noqa: E402
+from backend.core import security  # noqa: E402
+from backend.core.config import settings  # noqa: E402
+from backend.main import app  # noqa: E402
 
 
 @pytest.fixture

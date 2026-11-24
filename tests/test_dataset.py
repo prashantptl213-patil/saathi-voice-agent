@@ -5,9 +5,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from app.actions import registry as reg
-from app.actions.engine import DEV_PROMPT
-from app.actions.validator import validate_schema
+from backend.actions import registry as reg
+from backend.actions.engine import DEV_PROMPT
+from backend.actions.validator import validate_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 

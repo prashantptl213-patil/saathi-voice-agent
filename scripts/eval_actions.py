@@ -30,7 +30,7 @@ def norm(v):
 
 
 def same_args(name: str, got: dict, want: dict) -> bool:
-    from app.tools.actions import resolve_site
+    from backend.tools.app_control import resolve_site
 
     if name == "open_url":
         g, w = resolve_site(str(got.get("url", ""))), resolve_site(str(want.get("url", "")))
@@ -64,10 +64,10 @@ def main() -> None:
     if a.onnx_model:
         os.environ["ACTIONS_ONNX_MODEL"] = a.onnx_model
 
-    from app.actions import registry as reg
-    from app.actions.engine import engine
-    from app.actions.parser import parse
-    from app.actions.validator import check_meaning, cue_matches, validate_schema
+    from backend.actions import registry as reg
+    from backend.actions.engine import engine
+    from backend.actions.parser import parse
+    from backend.actions.validator import check_meaning, cue_matches, validate_schema
 
     rows = [json.loads(line) for line in open(a.data, encoding="utf-8")]
     rows = [r for r in rows if r["meta"]["kind"] != "multi_turn"]   # yes/no follow-ups are handled by word rules

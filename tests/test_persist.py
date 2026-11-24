@@ -6,8 +6,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import persist  # noqa: E402
-from app.config import settings  # noqa: E402
+from backend.core import persist  # noqa: E402
+from backend.core.config import settings  # noqa: E402
 
 
 class FakeGCS:

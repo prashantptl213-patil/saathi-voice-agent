@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from app.config import settings  # noqa: E402
+from backend.core.config import settings  # noqa: E402
 
 ok = lambda m: print(f"  [OK]   {m}")  # noqa: E731
 warn = lambda m: print(f"  [WARN] {m}")  # noqa: E731
@@ -56,7 +56,7 @@ print("Gemini")
 if not settings.gemini_api_key:
     bad("GEMINI_API_KEY is empty in .env  ->  https://aistudio.google.com/apikey")
 else:
-    from app.llm import list_models
+    from backend.agent.llm import list_models
 
     try:
         models = asyncio.run(list_models())
@@ -69,7 +69,7 @@ else:
         bad(f"Gemini call failed: {e}")
 
 print("Tools")
-from app.tools import registry  # noqa: E402
+from backend.tools import registry  # noqa: E402
 
 
 async def _tools():

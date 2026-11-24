@@ -5,8 +5,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from app.config import settings
-from app.tools.store import Store, next_due
+from backend import storage
+from backend.core.config import settings
+from backend.services import reminders
+from backend.storage.store import Store, next_due
 
 TZ = ZoneInfo("Asia/Kolkata")
 
@@ -27,12 +29,9 @@ def test_next_due():
 
 @pytest.fixture
 def st(monkeypatch, tmp_path):
-    from app import brief, main, memory, push
-    from app.tools import builtin
 
     s = Store(tmp_path / "s.db")
-    for mod in (builtin, main, memory, push, brief):
-        monkeypatch.setattr(mod, "store", s)
+    monkeypatch.setattr(storage, "db", s)
     return s
 
 
@@ -63,7 +62,7 @@ def test_old_database_gets_the_repeat_column(tmp_path):
 
 
 def test_reminder_tool_repeat(st):
-    from app.tools.builtin import add_reminder
+    from backend.tools.builtin import add_reminder
 
     r = add_reminder("stand-up call", minutes_from_now=30, repeat="weekdays")
     assert r["repeat"] == "weekdays" and st.get_reminder(r["id"])["repeat"] == "weekdays"
@@ -72,8 +71,8 @@ def test_reminder_tool_repeat(st):
 
 # -- memory -----------------------------------------------------------------------------------------------
 def test_memory_tools_and_prompt(st):
-    from app.llm import PROMPT_OPTS, system_prompt
-    from app.memory import forget, memory_block, remember
+    from backend.agent.llm import PROMPT_OPTS, system_prompt
+    from backend.agent.memory import forget, memory_block, remember
 
     assert memory_block() == ""
     assert remember("Is vegetarian.")["remembered"] == "Is vegetarian"
@@ -98,7 +97,7 @@ def test_memory_tools_and_prompt(st):
 def client(st, monkeypatch):
     from fastapi.testclient import TestClient
 
-    from app import main
+    from backend import main
 
     monkeypatch.setattr(settings, "app_password", "")
     return TestClient(main.app)
@@ -125,7 +124,7 @@ SUB = {"endpoint": "https://push.example.com/abc", "keys": {"p256dh": "BPk", "au
 
 
 def test_push_keys_subscribe_and_send(client, st, monkeypatch):
-    from app import push
+    from backend.services import push
 
     if not push.available():
         pytest.skip("pywebpush not installed")
@@ -155,7 +154,7 @@ def test_push_keys_subscribe_and_send(client, st, monkeypatch):
 
 
 def test_due_reminder_is_pushed_when_no_tab_is_open(client, st, monkeypatch):
-    from app import main, push
+    from backend.services import push
 
     if not push.available():
         pytest.skip("pywebpush not installed")
@@ -164,8 +163,8 @@ def test_due_reminder_is_pushed_when_no_tab_is_open(client, st, monkeypatch):
     rid = st.add_reminder("take medicine", now - timedelta(seconds=5), now)
     payloads = []
     monkeypatch.setattr(push, "send", lambda payload, ttl=3600: payloads.append(payload) or {"sent": 1})
-    monkeypatch.setattr(main, "sessions", set())
-    asyncio.run(main.check_reminders())
+    monkeypatch.setattr(reminders, "sessions", set())
+    asyncio.run(reminders.check_reminders())
     assert payloads == [{"kind": "reminder", "title": "⏰ Reminder", "body": "take medicine", "id": rid,
                          "text": "take medicine", "tag": f"reminder-{rid}"}]
     assert st.list_reminders() == []                                           # rang once, marked done

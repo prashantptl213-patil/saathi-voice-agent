@@ -19,7 +19,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from app.tts import SupertonicEngine, _resample  # noqa: E402
+from backend.voice.tts import SupertonicEngine, _resample  # noqa: E402
 
 VOICES = ["M1", "F1", "M2", "F2", "M3", "F3", "M4", "F4", "M5", "F5"]
 # no-tool turns for the latency benchmark (the < 1.5 s target is for these)

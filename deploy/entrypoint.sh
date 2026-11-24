@@ -9,8 +9,8 @@ if [ "$(id -u)" = "0" ]; then
     cp /app/sample/about-me.md "${DOCS_DIR:-/data/docs}/" && chown saathi:saathi "${DOCS_DIR:-/data/docs}/about-me.md"
   fi
   # STORAGE_BACKEND=gcs: download the saved DB/docs/index from the bucket before the app opens them
-  setpriv --reuid=saathi --regid=saathi --init-groups python -m app.persist restore
+  setpriv --reuid=saathi --regid=saathi --init-groups python -m backend.core.persist restore
   exec setpriv --reuid=saathi --regid=saathi --init-groups "$@"
 fi
-python -m app.persist restore
+python -m backend.core.persist restore
 exec "$@"
