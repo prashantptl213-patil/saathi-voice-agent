@@ -8,7 +8,8 @@
 2. Copies `.env.example` → `.env`. Put your `GEMINI_API_KEY` there, never in `.env.example`.
 3. Downloads and prepares the models into `data/models/`, about 2 GB: Parakeet 650 MB, Supertonic 400 MB,
    Whisper-Hinglish 290 MB plus its CTranslate2 copy, and e5 470 MB.
-4. Downloads the browser voice-detector files into `frontend/vendor/` (about 14 MB, SHA-256 checked).
+4. Downloads the browser voice-detector files and the QR code library into `frontend/vendor/` (about 14 MB,
+   SHA-256 checked).
 5. Runs `scripts/setup/check_system.py`, which also lists the Gemini models your key can use.
 
 If PowerShell blocks scripts: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
@@ -21,7 +22,7 @@ benchmark (with or without Gemini), STT eval, agent eval, make eval audio, and s
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q     # fast: no models, no network
 ruff check .                                 # lint (ruff check . --fix fixes most issues)
-node --test tests/js                         # browser action lookup (Node 18+, no npm packages)
+node --test tests/js                         # action lookup, intent parser, links (Node 18+, no npm packages)
 ```
 
 CI (`.github/workflows/ci.yml`) runs ruff, pytest and the Node tests with only `requirements-ci.txt` installed, then builds the

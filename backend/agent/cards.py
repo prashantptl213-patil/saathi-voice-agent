@@ -31,6 +31,8 @@ def make_card(name: str, args: dict, result: Any) -> dict | None:
     if not isinstance(result, dict) or "error" in result:
         return None
     try:
+        if name == "device":   # call / message / maps / UPI...: the browser draws it from the parsed intent
+            return {"kind": "device", "intent": args}
         if name == "get_weather":
             now = result.get("now") or {}
             days = []

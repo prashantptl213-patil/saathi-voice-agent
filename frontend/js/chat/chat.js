@@ -15,7 +15,7 @@ export const TOOL_META = {
   read_webpage: ["🌐", "Read page"], search_documents: ["📄", "Documents"], add_note: ["📝", "Note saved"],
   list_notes: ["📝", "Notes"], delete_note: ["📝", "Delete note"], add_reminder: ["⏰", "Reminder"],
   list_reminders: ["⏰", "Reminders"], cancel_reminder: ["⏰", "Cancel reminder"], get_current_datetime: ["🕒", "Time"],
-  set_theme: ["🌓", "Theme"], open_panel: ["🗂", "Open panel"], new_chat: ["➕", "New chat"], set_mute: ["🔇", "Voice"],
+  set_theme: ["🌓", "Theme"], device: ["📲", "On your device"], open_panel: ["🗂", "Open panel"], new_chat: ["➕", "New chat"], set_mute: ["🔇", "Voice"],
   voice_mode: ["🎙", "Voice mode"], open_website: ["🌐", "Open website"], open_app: ["🖥", "Open app"],
   write_in_notepad: ["🗒", "Notepad"], add_to_list: ["🛒", "List"], show_list: ["🛒", "List"],
   check_off_item: ["✅", "Ticked off"], set_timer: ["⏱", "Timer"], get_daily_brief: ["☀️", "Your day"],

@@ -1,0 +1,76 @@
+{
+  "_about": "Shared by tests/js/intents.test.mjs (the browser parser) and tests/test_handoff.py (the server trigger). 'now' is Thu 26 Nov 2026, 10:00 local.",
+  "cases": [
+    {"text": "Set a 10-minute timer", "action": "timer.start", "params": {"seconds": 600}},
+    {"text": "10 min ka timer lagao", "action": "timer.start", "params": {"seconds": 600}},
+    {"text": "5 min chai timer", "action": "timer.start", "params": {"seconds": 300, "label": "chai"}},
+    {"text": "timer for 1 hour 30 minutes", "action": "timer.start", "params": {"seconds": 5400}},
+    {"text": "dedh ghante ka timer", "action": "timer.start", "params": {"seconds": 5400}},
+    {"text": "cancel the timer", "action": "timer.cancel"},
+    {"text": "timer band karo", "action": "timer.cancel"},
+
+    {"text": "Add milk to grocery list", "action": "list.add", "target": "grocery", "params": {"items": ["milk"]}},
+    {"text": "add milk, eggs and bread to my shopping list", "action": "list.add", "target": "shopping", "params": {"items": ["milk", "eggs", "bread"]}},
+    {"text": "grocery list mein milk aur atta add karo", "action": "list.add", "target": "grocery", "params": {"items": ["milk", "atta"]}},
+    {"text": "elaichi grocery list me daalo", "action": "list.add", "target": "grocery", "params": {"items": ["elaichi"]}},
+
+    {"text": "note that the wifi password is on the fridge", "action": "note.add", "params": {"text": "the wifi password is on the fridge"}},
+    {"text": "make a note: call the plumber", "action": "note.add", "params": {"text": "call the plumber"}},
+    {"text": "kal 5 baje dentist note kar lo", "action": "note.add", "params": {"text": "kal 5 baje dentist"}},
+
+    {"text": "Open notes", "action": "panel.open", "target": "personal"},
+    {"text": "settings kholo", "action": "panel.open", "target": "settings"},
+    {"text": "show my timers", "action": "panel.open", "target": "timers"},
+    {"text": "dark mode on karo", "action": "theme.set", "target": "dark"},
+    {"text": "switch to light mode", "action": "theme.set", "target": "light"},
+
+    {"text": "Call Mom", "action": "call", "target": "Mom", "status": "needs_input", "device": true},
+    {"text": "call 98765 43210", "action": "call", "params": {"phone": "+919876543210"}, "status": "ready", "device": true},
+    {"text": "mummy ko call karo", "action": "call", "target": "mummy", "device": true},
+    {"text": "papa ko phone lagao", "action": "call", "target": "papa", "device": true},
+    {"text": "dial 100", "action": "call", "params": {"phone": "100"}, "status": "ready", "device": true},
+    {"text": "call Rahul", "action": "call", "target": "Rahul", "contacts": {"rahul": {"phone": "+919812345678"}}, "status": "ready", "params": {"phone": "+919812345678"}, "device": true},
+
+    {"text": "whatsapp Rahul I'm running late", "action": "whatsapp", "target": "Rahul", "params": {"body": "I'm running late"}, "device": true},
+    {"text": "send a whatsapp message to Priya saying happy birthday", "action": "whatsapp", "target": "Priya", "params": {"body": "happy birthday"}, "device": true},
+    {"text": "rahul ko whatsapp karo ki main 10 minute mein pahunch raha hoon", "action": "whatsapp", "target": "rahul", "params": {"body": "main 10 minute mein pahunch raha hoon"}, "device": true},
+    {"text": "text mom I'll be home by 8", "action": "sms", "target": "mom", "params": {"body": "I'll be home by 8"}, "device": true},
+    {"text": "sms 9876543210 reached safely", "action": "sms", "params": {"phone": "+919876543210", "body": "reached safely"}, "status": "ready", "device": true},
+    {"text": "send message to Amit Kumar: meeting moved to 4", "action": "sms", "target": "Amit Kumar", "params": {"body": "meeting moved to 4"}, "device": true},
+
+    {"text": "email rahul@example.com about the invoice", "action": "email", "params": {"to": "rahul@example.com", "subject": "the invoice"}, "status": "ready", "device": true},
+    {"text": "send an email to boss saying I'm on leave tomorrow", "action": "email", "target": "boss", "params": {"body": "I'm on leave tomorrow"}, "status": "needs_input", "device": true},
+
+    {"text": "Navigate to Indiranagar", "action": "navigate", "target": "Indiranagar", "device": true},
+    {"text": "directions to MG Road metro station", "action": "navigate", "target": "MG Road metro station", "device": true},
+    {"text": "take me to the airport", "action": "navigate", "target": "the airport", "device": true},
+    {"text": "Koramangala ka rasta dikhao", "action": "navigate", "target": "Koramangala", "device": true},
+    {"text": "mujhe Majestic le chalo", "action": "navigate", "target": "Majestic", "device": true},
+
+    {"text": "book an uber to the airport", "action": "ride", "params": {"app": "uber", "destination": "the airport"}, "device": true},
+    {"text": "book ola to Koramangala", "action": "ride", "params": {"app": "ola", "destination": "Koramangala"}, "device": true},
+    {"text": "call a cab", "action": "ride", "params": {"app": null, "destination": ""}, "device": true},
+    {"text": "HSR Layout ke liye rapido book karo", "action": "ride", "params": {"app": "rapido", "destination": "HSR Layout"}, "device": true},
+
+    {"text": "Pay ₹200 to Rahul", "action": "pay", "target": "Rahul", "params": {"amount": 200}, "status": "needs_input", "device": true},
+    {"text": "pay 1,500 rupees to shop@okaxis for groceries", "action": "pay", "params": {"amount": 1500, "vpa": "shop@okaxis", "note": "groceries"}, "status": "ready", "device": true},
+    {"text": "pay rahul 2k", "action": "pay", "target": "rahul", "params": {"amount": 2000}, "device": true},
+    {"text": "rahul ko 500 rupaye bhejo", "action": "pay", "target": "rahul", "params": {"amount": 500}, "device": true},
+    {"text": "send rs 50 to chaiwala@ybl", "action": "pay", "params": {"amount": 50, "vpa": "chaiwala@ybl"}, "status": "ready", "device": true},
+
+    {"text": "add meeting with Rahul tomorrow at 5 pm to my calendar", "action": "calendar.add", "target": "Meeting With Rahul", "when": {"dayOffset": 1, "hour": 17}, "device": true},
+    {"text": "schedule a call with the bank on friday at 11 am", "action": "calendar.add", "target": "Call With The Bank", "when": {"dayOffset": 1, "hour": 11}, "device": true},
+    {"text": "calendar mein kal shaam 6 baje party add karo", "action": "calendar.add", "target": "Party", "when": {"dayOffset": 1, "hour": 18}, "device": true},
+    {"text": "add mom's birthday on 3 dec to calendar", "action": "calendar.add", "target": "Mom's Birthday", "when": {"dayOffset": 7, "allDay": true}, "device": true},
+
+    {"text": "copy that", "action": "copy", "target": "last_reply", "device": true},
+    {"text": "share this", "action": "share", "target": "last_reply", "device": true},
+
+    {"text": "what's the weather in Bengaluru", "action": null},
+    {"text": "how do I call a function in Python", "action": null},
+    {"text": "who is the current CEO of Infosys", "action": null},
+    {"text": "explain what a payment gateway is", "action": null},
+    {"text": "latest news on Bangalore metro", "action": null},
+    {"text": "tell me a joke", "action": null}
+  ]
+}

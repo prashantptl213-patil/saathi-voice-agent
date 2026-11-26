@@ -5,6 +5,9 @@
 // App-specific behaviour (theme, panels, search box...) comes from hooks passed to configure().
 // Adding an action = a registry entry on the server + one handler below.
 import * as timers from "../features/timers.js";
+import * as contacts from "./contacts.js";
+import * as device from "./device.js";
+import { DEVICE, parse } from "./intents.js";
 import { displayName, findElement } from "./lookup.js";
 
 let hooks = {};
@@ -277,6 +280,14 @@ const HANDLERS = {
     return ok();
   },
   cancel_timer() { return ok({ count: timers.cancelAll() }); },
+  // call / message / maps / UPI / calendar (backend/agent/handoff.py asks). The server gets the intent as said;
+  // numbers and UPI ids saved on this device stay here and are filled in when the card is drawn.
+  async parse_intent({ text, lang }) {
+    const r = parse(text, { contacts: { get: () => null, names: contacts.book().names } });
+    if (!r || !DEVICE.has(r.action)) return notFound();
+    const copied = r.action === "copy" ? !!(await hooks.copyLastReply?.()) : false;
+    return ok({ intent: r, reply: device.reply(device.resolve(r), lang, { copied }) });
+  },
 };
 
 export const ACTIONS = Object.keys(HANDLERS);

@@ -55,11 +55,24 @@ function ring(t) {
   setTimeout(() => cue("chime"), 900);
   try { navigator.vibrate?.([300, 150, 300]); } catch { /* not supported */ }
   toast(`⏱ Time's up${t.label ? `: ${t.label}` : ""}!`, { type: "reminder", timeout: 0 });
-  if (document.hidden && "Notification" in window && Notification.permission === "granted") {
-    try { new Notification("Saathi timer", { body: `Time's up${t.label ? `: ${t.label}` : ""}`, icon: "/static/icons/icon-192.png" }); }
-    catch { /* some browsers only allow this from the service worker */ }
-  }
+  if (document.hidden) notify(`Time's up${t.label ? `: ${t.label}` : ""}`);
 }
+
+// A system notification when Saathi is in the background. Through the service worker where there is one
+// (Android Chrome only shows them that way), else the page's own Notification.
+async function notify(body) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  const opts = { body, icon: "/static/icons/icon-192.png", badge: "/static/icons/monochrome-512.png", tag: "saathi-timer",
+    renotify: true, requireInteraction: true, vibrate: [300, 150, 300], data: { url: "/" } };
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) { await reg.showNotification("Saathi timer", opts); return; }
+  } catch { /* fall through */ }
+  try { new Notification("Saathi timer", opts); } catch { /* not allowed here */ }
+}
+
+// Background tabs only run timers about once a minute: check again the moment the page is visible.
+document.addEventListener("visibilitychange", () => { if (!document.hidden && timers.length) update(); });
 
 function render() {
   const box = $("timers");

@@ -1,6 +1,7 @@
 // Shared UI pieces: a styled confirm / input dialog, a popup menu, undoable deletes and clipboard copy.
 import { $, h, icon } from "./dom.js";
 import { toast } from "./toast.js";
+import { copyText as copyToClipboard } from "../features/share.js";
 
 // ------------------------------------------------------------------ dialog
 /**
@@ -136,10 +137,6 @@ window.addEventListener("pagehide", () => { for (const job of [...pending]) job.
 
 // ------------------------------------------------------------------ clipboard
 export async function copyText(text, what = "Copied") {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast(what, { type: "ok", timeout: 1500 });
-  } catch {
-    toast("Couldn't copy (the browser blocked the clipboard)", { type: "error" });
-  }
+  if (await copyToClipboard(text)) toast(what, { type: "ok", timeout: 1500 });
+  else toast("Couldn't copy (the browser blocked the clipboard)", { type: "error" });
 }

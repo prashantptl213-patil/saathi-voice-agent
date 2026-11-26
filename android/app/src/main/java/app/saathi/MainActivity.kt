@@ -19,6 +19,7 @@ import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 
 /** The Saathi web app in a WebView, plus what a browser tab can't do: mic permission, files, local alarms. */
 class MainActivity : Activity() {
@@ -159,7 +160,7 @@ class MainActivity : Activity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
             val url = request.url.toString()
             if (url.startsWith(server)) return false
-            runCatching { startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
+            openOutside(url)
             return true
         }
 
@@ -176,6 +177,30 @@ class MainActivity : Activity() {
 
         override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
             if (request.isForMainFrame) view.loadDataWithBaseURL(null, offlinePage(error.description), "text/html", "utf-8", null)
+        }
+    }
+
+    // tel:, sms:, mailto:, upi:, google.navigation:, wa.me and other links go to the app that handles them.
+    // intent:// links (Ola, Rapido) name an app package and a website to use if it isn't installed.
+    private fun openOutside(url: String) {
+        try {
+            if (url.startsWith("intent:")) {
+                val intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME).apply {
+                    addCategory(Intent.CATEGORY_BROWSABLE)
+                    component = null
+                    selector = null
+                }
+                try {
+                    startActivity(intent)
+                } catch (e: ActivityNotFoundException) {
+                    val fallback = intent.getStringExtra("browser_fallback_url")
+                    if (fallback != null) startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(fallback))) else throw e
+                }
+            } else {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, getString(R.string.no_app), Toast.LENGTH_SHORT).show()
         }
     }
 

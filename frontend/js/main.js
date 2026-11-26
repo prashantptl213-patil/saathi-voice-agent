@@ -15,7 +15,10 @@ import { toast } from "./core/toast.js";
 import { ask, closeMenu, copyText, menu } from "./core/ui.js";
 import * as voice from "./voice/voice.js";
 import * as wake from "./voice/wake.js";
-import * as fallbackVoice from "./voice/fallback.js";
+import * as contacts from "./actions/contacts.js";
+import * as device from "./actions/device.js";
+import * as intents from "./actions/intents.js";
+import { copyText as copyToClipboard } from "./features/share.js";
 import * as translate from "./features/translate.js";
 import { applyTheme, isDark } from "./features/theme.js";
 import { hideBanner, showBanner, showLoad } from "./core/banner.js";
@@ -221,9 +224,8 @@ function onMessage(m) {
     case "speak":
       if (m.turn === app.activeTurn) pendingCaption[m.seq] = m.text;
       break;
-    case "speak_text":   // the server has no voice right now: read it with the browser's own
-      if (m.turn !== app.activeTurn || prefs.mute) return;
-      fallbackVoice.speak(m.text, m.lang, { onStart: () => setUi("speaking"), onDone: () => player.onIdle && player.onIdle() });
+    case "speak_text":   // Saathi's voice (our TTS) isn't ready: show the words instead of speaking them
+      if (m.turn !== app.activeTurn) return;
       caption(escapeHtml(m.text));
       break;
     case "command":   // instant voice control: "ruko", "repeat that", "louder", "dheere bolo"...
@@ -485,7 +487,6 @@ function setModelBadge(model) { $("modelBadge").textContent = model || ""; $("mo
 // ====================================================================== interrupt / stop
 function interrupt() {
   player.stop(120);   // quick fade, no click
-  fallbackVoice.stop();
   const el = turnEl[app.activeTurn];
   if (el && !el.classList.contains("done")) { el.classList.add("interrupted"); chat.finishMeta(el, null, null, null, null); }
   if (app.generating || app.ui === "thinking" || app.ui === "transcribing") send({ type: "interrupt" });
@@ -604,6 +605,7 @@ function sendText(text) {
   if (!text) return;
   player.ensure();
   if (player.playing || app.generating) interrupt();
+  if (!app.connected && offlineTurn(text)) { input.value = ""; autogrow(); updateSend(); return; }
   if (!send({ type: "text", text })) { toast("Not connected to the server", { type: "error" }); return; }
   pendingStart = performance.now();
   pendingVoice = false;
@@ -611,6 +613,57 @@ function sendText(text) {
   input.value = "";
   autogrow();
   updateSend();
+}
+
+// ---- offline: timers, lists, notes, panels, theme and hand-offs (call, maps, UPI...) still work here
+// (actions/intents.js). Online, the same commands go through the server so they are spoken and saved.
+function offlineTurn(text) {
+  const it = intents.parse(text, { contacts: contacts.book() });
+  if (!it) return false;
+  const lang = prefs.lang_mode === "hi" ? "hi" : "en";
+  const tools = [];
+  let say = "";
+  const undo = (message, run) => toast(message, { timeout: 6000, action: { label: "Undo", run } });
+  switch (it.action) {
+    case "timer.start": {
+      const t = timers.start(it.params.seconds, it.params.label);
+      say = `Timer set for ${timers.fmt(it.params.seconds * 1000)}${it.params.label ? ` (${it.params.label})` : ""}.`;
+      undo("Timer started", () => timers.cancel(t.id));
+      break;
+    }
+    case "timer.cancel": { const n = timers.cancelAll(); say = n ? "Timers cancelled." : "No timers running."; break; }
+    case "panel.open": drawer.open(it.target); say = "Opened."; break;
+    case "theme.set": {
+      const before = prefs.theme;
+      savePrefs({ theme: it.target }); applyTheme(); drawer.syncSettingsForm();
+      say = `${it.target === "dark" ? "Dark" : "Light"} theme on.`;
+      undo("Theme changed", () => { savePrefs({ theme: before }); applyTheme(); drawer.syncSettingsForm(); });
+      break;
+    }
+    case "note.add": api.addNote(it.params.text).catch(() => {}); say = "Noted. It will sync when you're back online."; break;
+    case "list.add": {
+      const list = api.cachedLists().find((l) => l.name.toLowerCase().includes(it.target) || it.target.includes(l.name.toLowerCase()));
+      if (!list) { say = `I can't find a “${it.target}” list on this device. Try again when you're back online.`; break; }
+      for (const item of it.params.items) api.addListItem(list.id, item).catch(() => {});
+      say = `Added ${it.params.items.join(", ")} to ${list.name}. It will sync when you're back online.`;
+      break;
+    }
+    default:   // hand-offs: the card does the rest
+      if (it.action === "copy") copyLastReply().then((ok) => ok && toast("Copied", { timeout: 1500 }));
+      tools.push({ name: "device", label: it.target && it.target !== "last_reply" ? it.target : "", status: "ok",
+        card: { kind: "device", intent: it } });
+      say = device.reply(device.resolve(it), lang);
+  }
+  chat.append(chat.userMessage({ text, created_at: new Date().toISOString() }));
+  chat.append(chat.assistantMessage({ text: say, created_at: new Date().toISOString(), meta: { tools, route: "local" } }));
+  return true;
+}
+
+/** "copy that": the last finished reply. Resolves true when it was copied. */
+async function copyLastReply() {
+  const done = [...document.querySelectorAll("#msgList .msg.assistant.done")];
+  const text = (done.at(-1)?._raw || done.at(-1)?.querySelector(".md")?.innerText || "").trim();
+  return text ? copyToClipboard(text) : false;
 }
 
 function autogrow() {
@@ -747,6 +800,7 @@ function configureActions() {
       const msgs = [...document.querySelectorAll("#msgList .msg")].slice(-6);
       return msgs.map((m) => m.querySelector(".body, .text")?.innerText || m.innerText).join("\n\n");
     },
+    copyLastReply,
     searchInput: () => $("convSearch"),
     showResults: showChats,
     results: () => [...document.querySelectorAll("#convList .conv-open")],

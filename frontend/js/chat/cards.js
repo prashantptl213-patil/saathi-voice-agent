@@ -1,8 +1,9 @@
-// Rich answer cards under a reply (made by backend/agent/cards.py): weather, cricket, reminder, note.
+// Rich answer cards under a reply (made by backend/agent/cards.py): weather, cricket, reminder, note, device hand-offs.
 import { api } from "../core/api.js";
 import { h } from "../core/dom.js";
 import { emit } from "../core/state.js";
 import { toast } from "../core/toast.js";
+import { deviceCard } from "./device-card.js";
 
 const deg = (x) => (x == null ? "–" : `${x}°`);
 
@@ -166,7 +167,7 @@ function translate(c) {
     h("p", { class: "tr-src", text: c.source }));
 }
 
-const RENDER = { weather, cricket, reminder, note, list, timer, brief, memory, translate };
+const RENDER = { weather, cricket, reminder, note, list, timer, brief, memory, translate, device: deviceCard };
 
 export function renderCard(card) {
   const fn = card && RENDER[card.kind];

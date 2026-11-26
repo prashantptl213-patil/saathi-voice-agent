@@ -1,6 +1,6 @@
-"""Download the browser voice-detector files (Silero VAD + onnxruntime-web) into static/vendor/.
+"""Download the browser libraries (Silero VAD, onnxruntime-web, a QR code maker) into frontend/vendor/.
 
-    python scripts/setup/fetch_vendor.py          # ~13.7 MB, once (the Dockerfile runs it at build time)
+    python scripts/setup/fetch_vendor.py          # ~13.8 MB, once (the Dockerfile runs it at build time)
 
 The app then serves them from its own origin instead of the jsdelivr CDN: one less network dependency on mobile,
 and the service worker can cache them. Every file is checked against the SHA-256 that jsdelivr publishes.
@@ -19,11 +19,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "frontend" / "vendor"
 
-# Keep these versions in sync with the CDN URLs in frontend/index.html and frontend/js/voice/mic.js.
+# Keep these versions in sync with the CDN URLs in frontend/index.html, frontend/js/voice/mic.js and
+# frontend/js/actions/qr.js. Files are under /dist/ in the package unless the folder says otherwise.
 PACKAGES = {
     "vad": ("@ricky0123/vad-web", "0.0.29", ["bundle.min.js", "vad.worklet.bundle.min.js", "silero_vad_v5.onnx"]),
     "ort": ("onnxruntime-web", "1.22.0", ["ort.wasm.min.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]),
+    "qr": ("qrcode-generator", "1.4.4", ["qrcode.js"]),   # UPI QR codes on a computer (MIT, 57 KB)
 }
+PKG_DIR = {"qr": ""}
 UA = {"User-Agent": "saathi-fetch-vendor/1.0"}
 
 
@@ -40,16 +43,17 @@ def main() -> int:
         dest = OUT / folder
         dest.mkdir(parents=True, exist_ok=True)
         for name in files:
-            want = hashes.get(f"/dist/{name}")
+            sub = PKG_DIR.get(folder, "/dist")
+            want = hashes.get(f"{sub}/{name}")
             if not want:
-                print(f"  {pkg}@{ver}/dist/{name} is not in the package listing", file=sys.stderr)
+                print(f"  {pkg}@{ver}{sub}/{name} is not in the package listing", file=sys.stderr)
                 return 1
             target = dest / name
             if target.exists() and base64.b64encode(hashlib.sha256(target.read_bytes()).digest()).decode() == want:
                 print(f"  ok (cached)  {folder}/{name}")
                 total += target.stat().st_size
                 continue
-            data = _get(f"https://cdn.jsdelivr.net/npm/{pkg}@{ver}/dist/{name}")
+            data = _get(f"https://cdn.jsdelivr.net/npm/{pkg}@{ver}{sub}/{name}")
             got = base64.b64encode(hashlib.sha256(data).digest()).decode()
             if got != want:
                 print(f"  SHA-256 mismatch for {name}: refusing to save it", file=sys.stderr)

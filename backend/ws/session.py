@@ -12,7 +12,7 @@ from fastapi import WebSocket
 from backend import storage
 from backend.actions.engine import engine as actions_engine
 from backend.actions.layer import ActionSession, Outcome
-from backend.agent import commands
+from backend.agent import commands, handoff
 from backend.agent.brief import build_brief, render_brief
 from backend.agent.cards import followups as make_followups
 from backend.agent.cards import make_card
@@ -303,6 +303,17 @@ class Session:
             tm.info.update(route="translate", router="translate")
             await self._local_turn(tid, cid, text, out.args.get("lang", lang), out, tm, remember=False)
             return
+
+        # call / message / maps / UPI / calendar: the browser parses it and draws a card; we only say the reply
+        if not regenerate and handoff.maybe(text):
+            got = handoff.reply_ok(await self.actions.run_in_browser(tid, "parse_intent", {"text": text, "lang": lang}))
+            if got:
+                tm.mark("router_done")
+                tm.info.update(route=f"device:{got['intent'].get('action')}", router="intents")
+                out = Outcome("reply", "device", got["reply"], got["reply"], tool="device", args=got["intent"],
+                              result={"status": "ok", "detail": got["intent"].get("action")}, engine="Saathi (on device)")
+                await self._local_turn(tid, cid, text, lang, out, tm)
+                return
 
         llm_text = text
         if not regenerate and (actions_engine.enabled or self.actions.gate.pending or self.actions.clarifier.question):

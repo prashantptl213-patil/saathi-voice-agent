@@ -30,6 +30,19 @@ export async function flushQueue() {
   return sent;
 }
 
+// Lists and notes: the last copy is kept so the panels (and offline commands) still work without the server.
+function cachedGet(url, key) {
+  return req("GET", url).then((r) => {
+    try { localStorage.setItem(`saathi.cache.${key}`, JSON.stringify(r)); } catch { /* full or private mode */ }
+    return r;
+  }, (e) => {
+    const copy = readCache(key);
+    if (e instanceof TypeError && copy) return { ...copy, offline: true };
+    throw e;
+  });
+}
+function readCache(key) { try { return JSON.parse(localStorage.getItem(`saathi.cache.${key}`) || "null"); } catch { return null; } }
+
 async function req(method, url, body, isForm = false) {
   const opts = { method, headers: {}, keepalive: method === "DELETE" };  // deletes finish even if the page closes
   if (body !== undefined) {
@@ -60,7 +73,8 @@ export const api = {
   deleteDoc: (name) => req("DELETE", `/api/docs/${encodeURIComponent(name)}`),
   deleteMessage: (cid, mid) => req("DELETE", `/api/conversations/${cid}/messages/${mid}`),
   exportUrl: (cid) => `/api/conversations/${cid}/export`,
-  lists: () => req("GET", "/api/lists"),
+  lists: () => cachedGet("/api/lists", "lists"),
+  cachedLists: () => readCache("lists")?.lists || [],
   createList: (name) => req("POST", "/api/lists", { name }),
   deleteList: (id) => req("DELETE", `/api/lists/${id}`),
   addListItem: (id, text) => queueable("POST", `/api/lists/${id}/items`, { text }),
@@ -76,12 +90,12 @@ export const api = {
   pushUnsubscribe: (endpoint) => req("POST", "/api/push/unsubscribe", { endpoint }),
   pushTest: () => req("POST", "/api/push/test"),
   cricket: (q = "") => req("GET", `/api/cricket?q=${encodeURIComponent(q)}`),
-  notes: () => req("GET", "/api/notes"),
+  notes: () => cachedGet("/api/notes", "notes"),
   addNote: (text) => queueable("POST", "/api/notes", { text }),
   editNote: (id, text) => req("PATCH", `/api/notes/${id}`, { text }),
   pinNote: (id, pinned) => req("PATCH", `/api/notes/${id}`, { pinned }),
   deleteNote: (id) => req("DELETE", `/api/notes/${id}`),
-  reminders: () => req("GET", "/api/reminders"),
+  reminders: () => cachedGet("/api/reminders", "reminders"),
   addReminder: (text, due_at, repeat = "") => queueable("POST", "/api/reminders", { text, due_at, repeat }),
   editReminder: (id, patch) => req("PATCH", `/api/reminders/${id}`, patch),
   cancelReminder: (id) => req("DELETE", `/api/reminders/${id}`),

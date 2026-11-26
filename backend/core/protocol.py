@@ -67,7 +67,7 @@ class TurnTimer:
 def tool_label(name: str, args: dict) -> str:
     a = args or {}
     return str(a.get("location") or a.get("query") or a.get("text") or a.get("url") or a.get("site") or a.get("mode")
-               or a.get("panel") or a.get("app") or "")[:40]
+               or a.get("panel") or a.get("app") or a.get("target") or "")[:40]
 
 
 def summarize_tool(name: str, args: dict, result) -> dict:

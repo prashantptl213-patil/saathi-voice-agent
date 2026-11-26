@@ -133,6 +133,36 @@ With the optional **voice actions** turned on ([actions.md](actions.md)), Saathi
 "scroll down", "click save", "fill the search box with rent", "zoom to 150 percent", "make the font bigger",
 "read this aloud", "undo that". Risky actions such as submitting a form wait for you to say "yes".
 
+### Calls, messages, maps, rides, UPI and calendar
+
+Saathi gets these ready on your phone or computer, and you finish them with one tap. Nothing is dialled, sent or
+paid on its own.
+
+| Say | The card |
+|---|---|
+| "Call Mom", "papa ko phone lagao", "call 98765 43210" | **Call** (opens the phone app) |
+| "WhatsApp Rahul I'm running late", "rahul ko whatsapp karo ki main aa raha hoon" | **Send** opens WhatsApp with the text filled in |
+| "Text mom I'll be home by 8", "send message to Amit: meeting moved to 4" | **Send** opens SMS with the text |
+| "Email boss saying I'm on leave tomorrow", "email rahul@example.com about the invoice" | **Open email** |
+| "Navigate to Indiranagar", "Koramangala ka rasta dikhao", "mujhe Majestic le chalo" | **Start** opens Google Maps |
+| "Book an Uber to the airport", "HSR Layout ke liye rapido book karo", "call a cab" | Opens Uber, Ola or Rapido |
+| "Pay ₹200 to Rahul", "rahul ko 500 rupaye bhejo", "pay 50 to chaiwala@ybl" | Phone: **Pay** opens your UPI app. Computer: a QR code to scan |
+| "Add meeting with Rahul tomorrow at 5 pm to my calendar", "calendar mein kal shaam 6 baje party add karo" | **Add to calendar** (.ics file) or **Google Calendar** |
+| "Copy that", "share this" | Copies or shares Saathi's last reply |
+
+- **Contacts**: the first time you say "Call Mom" or "Pay Rahul", the card asks for the number or UPI ID once. It is
+  kept **on this device only** (never sent to the server). "Mom", "mummy" and "maa" are the same person.
+- **UPI**: Saathi can't see whether a payment went through. Check your UPI app.
+- **Rides**: Uber's link fills in the drop-off. Ola and Rapido links only open the app, so the card copies the
+  destination for you to paste.
+
+### Offline
+
+With no connection, typed commands still work on the device: timers, "add milk to grocery list", "note that…",
+"open notes", "dark mode", and all the cards above. Notes and list items are saved on the device and sent when the
+connection comes back. Questions for Saathi itself wait for the connection, because speech and answers come from
+Saathi's own models on the server.
+
 ## Your documents
 
 Put PDF, DOCX, TXT, MD, CSV or JSON files in `data/docs/` (or upload them from the panel), then ask about them.

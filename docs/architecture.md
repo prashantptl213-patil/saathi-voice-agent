@@ -25,6 +25,12 @@
    the previous one plays, so speech starts before the reply is finished.
 5. Audio goes back as binary frames. If you talk over Saathi, the turn is cancelled and the conversation rolls back.
 
+**Device hand-offs** (call, WhatsApp, SMS, email, Maps, rides, UPI, calendar, copy / share): after speech-to-text,
+`agent/handoff.py` runs a cheap regex. On a hit the server asks the page (`ui_action` "parse_intent"), whose parser
+(`js/actions/intents.js`) returns `{action, target, params, fallbackUrl, status}`. Saathi then speaks a short reply
+with its own TTS and saves a `device` card in the chat. If the page finds nothing, the turn goes on to Gemini. Saved
+numbers and UPI IDs stay in the browser. Offline, the page runs the same parser on typed text by itself.
+
 **Language handling**: speech-to-text produces romanized Hinglish, but the Hindi voice needs Devanagari. Each turn
 tells Gemini the detected language ("English in → English out; Hindi/Hinglish in → Devanagari out"). A sentence
 that still comes back in romanized Hindi is rewritten into Devanagari once before it is spoken.
@@ -49,7 +55,7 @@ backend/
   startup.py        loads the speech models in a background thread
   api/              REST routes: chats, notes (+ reminders), lists, memory, push, docs, system, pages, pwa
   ws/               the /ws endpoint and the voice Session (one per tab: STT -> Gemini -> TTS)
-  agent/            Gemini (llm.py), document search (rag.py), commands, cards, brief, memory
+  agent/            Gemini (llm.py), document search (rag.py), commands, cards, brief, memory, handoff trigger
   voice/            speech-to-text, text-to-speech, wake word
   actions/          FunctionGemma voice actions: registry, model client, parser, validator, gate
   tools/            tools Gemini can call: weather, cricket, web, notes, reminders, lists, app control
@@ -65,7 +71,8 @@ frontend/
   js/chat/          messages, answer cards, sidebar
   js/panels/        the drawer and one file per tab (docs, notes, lists, settings, latency)
   js/features/      timers, push, PWA install, theme, translate bar
-  js/actions/       browser executor for voice actions
+  js/actions/       browser executor for voice actions; intents.js (local command parser), handoff.js
+                    (tel:, wa.me, Maps, ride and upi:// links), contacts.js (on-device), qr.js
   icons/            app icons (scripts/setup/make_icons.py)
 scripts/
   setup/            download models, fetch browser files, check the system, make icons
