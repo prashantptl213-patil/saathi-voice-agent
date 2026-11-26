@@ -26,8 +26,13 @@ self.addEventListener("install", (event) => {
         if (res.ok && !res.redirected) await cache.put(url, res);
       } catch (_) { /* offline during install: fine */ }
     }));
-    await self.skipWaiting();
+    // first install: take over now. An update waits until the page says so ("Update available").
+    if (!self.registration.active) await self.skipWaiting();
   })());
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {

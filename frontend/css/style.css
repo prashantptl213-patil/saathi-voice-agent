@@ -939,3 +939,10 @@ input[type=range], .check input { accent-color: var(--accent); }
 .translate-card .tr-dir { color: var(--muted); font-size: 12px; letter-spacing: .02em; }
 .translate-card .tr-src { margin: 4px 0 0; color: var(--text-2); font-style: italic; }
 @media (max-width: 480px) { .translate-bar { gap: 6px; padding-left: 10px; } .translate-bar b { display: none; } }
+
+/* copy button on code blocks */
+.msg pre { position: relative; }
+.copy-code { position: absolute; top: 6px; right: 6px; padding: 2px 8px; font-size: 12px; border-radius: 8px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--text-2); cursor: pointer; opacity: .75; }
+.copy-code:hover, .copy-code:focus-visible { opacity: 1; }
+@media (hover: hover) { .msg pre .copy-code { opacity: 0; } .msg pre:hover .copy-code, .msg pre .copy-code:focus-visible { opacity: .9; } }

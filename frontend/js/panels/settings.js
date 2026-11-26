@@ -101,7 +101,7 @@ function bindMemoryAndPush() {
     e.preventDefault();
     const text = $("memoryText").value.trim();
     if (!text) return;
-    try { await api.addMemory(text); $("memoryText").value = ""; toast("I'll remember that", { type: "ok", timeout: 1500 }); refreshMemories(); }
+    try { if (await api.addMemory(text)) toast("I'll remember that", { type: "ok", timeout: 1500 }); $("memoryText").value = ""; refreshMemories(); }
     catch (err) { toast(err.message, { type: "error" }); }
   });
   $("pushToggle").addEventListener("click", async () => {

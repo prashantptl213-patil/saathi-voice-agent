@@ -15,10 +15,26 @@ export const isAndroid = /Android/i.test(navigator.userAgent);
 if (isStandalone) document.documentElement.classList.add("standalone");
 
 // ------------------------------------------------------------------ service worker
-export function registerServiceWorker() {
+/** `onUpdate(apply)` is called when a new version is installed and waiting; apply() switches and reloads. */
+export function registerServiceWorker(onUpdate = null) {
   if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch((e) => console.warn("service worker failed", e));
+  window.addEventListener("load", async () => {
+    let reg;
+    try { reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" }); }
+    catch (e) { console.warn("service worker failed", e); return; }
+    const hadController = !!navigator.serviceWorker.controller;   // false on the very first visit
+    const offer = (worker) => onUpdate && onUpdate(() => worker.postMessage({ type: "SKIP_WAITING" }));
+    if (reg.waiting && hadController) offer(reg.waiting);
+    reg.addEventListener("updatefound", () => {
+      const w = reg.installing;
+      w?.addEventListener("statechange", () => { if (w.state === "installed" && hadController) offer(w); });
+    });
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (hadController && !reloading) { reloading = true; location.reload(); }
+    });
+    // a long-open tab looks for a new version when it comes back to the front
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) reg.update().catch(() => {}); });
   });
 }
 

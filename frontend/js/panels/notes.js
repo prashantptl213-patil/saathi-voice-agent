@@ -140,7 +140,7 @@ export function bindNotes() {
     if (!text) return;
     try {
       const r = await api.addReminder(text, $("reminderDue").value, $("reminderRepeat").value);
-      toast(`Reminder set for ${fmtDue(r.due_at)}${r.repeat ? `, ${REPEAT_LABEL[r.repeat]}` : ""}`, { type: "ok" });
+      if (r) toast(`Reminder set for ${fmtDue(r.due_at)}${r.repeat ? `, ${REPEAT_LABEL[r.repeat]}` : ""}`, { type: "ok" });
       $("reminderRepeat").value = "";
       $("reminderText").value = "";
       $("reminderDue").value = defaultDue();
@@ -150,7 +150,7 @@ export function bindNotes() {
   const addNote = async () => {
     const text = $("noteText").value.trim();
     if (!text) { $("noteText").focus(); return; }
-    try { await api.addNote(text); $("noteText").value = ""; toast("Note saved", { type: "ok", timeout: 1500 }); refreshPersonal(); }
+    try { if (await api.addNote(text)) toast("Note saved", { type: "ok", timeout: 1500 }); $("noteText").value = ""; refreshPersonal(); }
     catch (err) { toast(err.message, { type: "error" }); }
   };
   $("noteForm").addEventListener("submit", (e) => { e.preventDefault(); addNote(); });

@@ -1,5 +1,5 @@
 // Saathi front-end entry: WebSocket protocol, turn/state machine, voice controls, wiring.
-import { api } from "./core/api.js";
+import { api, flushQueue, queuedCount } from "./core/api.js";
 import { KIND, parseFrame, player } from "./voice/audio.js";
 import * as chat from "./chat/chat.js";
 import { cue } from "./voice/cues.js";
@@ -12,7 +12,7 @@ import * as sidebar from "./chat/sidebar.js";
 import { app, emit, on, prefs, savePrefs } from "./core/state.js";
 import * as timers from "./features/timers.js";
 import { toast } from "./core/toast.js";
-import { ask, closeMenu, menu } from "./core/ui.js";
+import { ask, closeMenu, copyText, menu } from "./core/ui.js";
 import * as voice from "./voice/voice.js";
 import * as wake from "./voice/wake.js";
 import * as fallbackVoice from "./voice/fallback.js";
@@ -83,7 +83,8 @@ function connect() {
     app.generating = false;
     $("connDot").className = "dot wait";
     $("connText").textContent = "Reconnecting…";
-    const delay = Math.min(10000, 1000 * 2 ** retries++);
+    // exponential backoff with jitter, so many tabs don't all retry at the same moment
+    const delay = Math.round(Math.min(10000, 1000 * 2 ** retries++) * (0.7 + Math.random() * 0.6));
     showBanner("reconnect", `Connection lost — reconnecting in ${Math.round(delay / 1000)} s…`, "warn",
       { label: "Retry now", run: connect });
     if (was) setUi(restState());
@@ -141,6 +142,7 @@ function onMessage(m) {
       setModelBadge(m.model);
       sendSettings();
       send({ type: "bind", conversation_id: app.conversationId });
+      syncOffline();
       if (app.translate) send({ type: "translate", target: app.translate });   // a reconnect starts a fresh session
       showLoad(m.load);
       break;
@@ -783,6 +785,17 @@ function greet() {
   $("greeting").textContent = (hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening") + name;
 }
 
+// ====================================================================== offline queue (core/api.js)
+async function syncOffline() {
+  if (!queuedCount()) return;
+  const n = await flushQueue();
+  if (!n) return;
+  toast(`Synced ${n} change${n > 1 ? "s" : ""} made while offline`, { type: "ok" });
+  drawer.refreshPersonal(); drawer.refreshLists(); drawer.refreshMemories();
+}
+window.addEventListener("saathi-queued", () => toast("You're offline. Saved on this device; it will sync when you're back online.", { type: "info", timeout: 5000 }));
+window.addEventListener("online", syncOffline);
+
 // ====================================================================== wiring
 function wire() {
   // suggestions
@@ -833,6 +846,8 @@ function wire() {
   $("newChat").addEventListener("click", newChat);
   // touch screens: tap a message to show its actions (copy, edit, delete...)
   $("msgList").addEventListener("click", (e) => {
+    const copy = e.target.closest(".copy-code");
+    if (copy) { copyText(copy.parentElement.querySelector("code").innerText, "Code copied"); return; }
     if (!window.matchMedia("(hover: none)").matches || e.target.closest("a, button, textarea, details")) return;
     const msg = e.target.closest(".msg");
     if (!msg || getSelection().toString()) return;
@@ -989,7 +1004,7 @@ function boot() {
   greet();
   if (startId) openConversation(startId); else setUi("idle");
   connect();
-  pwa.registerServiceWorker();
+  pwa.registerServiceWorker((apply) => toast("A new version of Saathi is ready.", { type: "info", timeout: 0, action: { label: "Reload", run: apply } }));
   pwa.initInstall();
   if (new URLSearchParams(location.search).get("voice") === "1") voice.openVoice();  // app shortcut "Voice mode"
   pollHealth();

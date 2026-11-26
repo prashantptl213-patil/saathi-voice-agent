@@ -42,7 +42,9 @@ function listSection(l) {
     e.preventDefault();
     if (!input.value.trim()) return;
     try {
-      replaceList(await api.addListItem(l.id, input.value.trim()));
+      const updated = await api.addListItem(l.id, input.value.trim());
+      if (!updated) { input.value = ""; return; }   // offline: queued
+      replaceList(updated);
       $("listsBox").querySelector(`[data-list="${l.id}"] .inline-form input`)?.focus();
     } catch (err) { report(err); }
   });

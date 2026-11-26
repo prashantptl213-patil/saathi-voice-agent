@@ -1,4 +1,35 @@
 // REST helpers.
+// New notes, reminders, list items and memories made while offline are kept in localStorage and sent when
+// the connection comes back (flushQueue). Those calls then resolve to null, so callers must allow for it.
+const QUEUE_KEY = "saathi.offline-queue";
+
+function readQueue() { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || "[]"); } catch { return []; } }
+function writeQueue(q) { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch { /* private mode */ } }
+export const queuedCount = () => readQueue().length;
+
+async function queueable(method, url, body) {
+  try {
+    return await req(method, url, body);
+  } catch (e) {
+    if (navigator.onLine && !(e instanceof TypeError)) throw e;   // a real error from the server
+    writeQueue([...readQueue(), { method, url, body, at: Date.now() }]);
+    window.dispatchEvent(new CustomEvent("saathi-queued"));
+    return null;
+  }
+}
+
+/** Send what was saved offline, oldest first. Returns how many went through. */
+export async function flushQueue() {
+  let q = readQueue(), sent = 0;
+  while (q.length) {
+    try { await req(q[0].method, q[0].url, q[0].body); } catch (e) { if (e instanceof TypeError) break; }   // still offline: try later
+    q = q.slice(1);
+    writeQueue(q);
+    sent++;
+  }
+  return sent;
+}
+
 async function req(method, url, body, isForm = false) {
   const opts = { method, headers: {}, keepalive: method === "DELETE" };  // deletes finish even if the page closes
   if (body !== undefined) {
@@ -32,12 +63,12 @@ export const api = {
   lists: () => req("GET", "/api/lists"),
   createList: (name) => req("POST", "/api/lists", { name }),
   deleteList: (id) => req("DELETE", `/api/lists/${id}`),
-  addListItem: (id, text) => req("POST", `/api/lists/${id}/items`, { text }),
+  addListItem: (id, text) => queueable("POST", `/api/lists/${id}/items`, { text }),
   editListItem: (id, iid, patch) => req("PATCH", `/api/lists/${id}/items/${iid}`, patch),
   deleteListItem: (id, iid) => req("DELETE", `/api/lists/${id}/items/${iid}`),
   clearDone: (id) => req("POST", `/api/lists/${id}/clear-done`),
   memories: () => req("GET", "/api/memories"),
-  addMemory: (text) => req("POST", "/api/memories", { text }),
+  addMemory: (text) => queueable("POST", "/api/memories", { text }),
   editMemory: (id, text) => req("PATCH", `/api/memories/${id}`, { text }),
   deleteMemory: (id) => req("DELETE", `/api/memories/${id}`),
   pushKey: () => req("GET", "/api/push/key"),
@@ -46,11 +77,11 @@ export const api = {
   pushTest: () => req("POST", "/api/push/test"),
   cricket: (q = "") => req("GET", `/api/cricket?q=${encodeURIComponent(q)}`),
   notes: () => req("GET", "/api/notes"),
-  addNote: (text) => req("POST", "/api/notes", { text }),
+  addNote: (text) => queueable("POST", "/api/notes", { text }),
   editNote: (id, text) => req("PATCH", `/api/notes/${id}`, { text }),
   deleteNote: (id) => req("DELETE", `/api/notes/${id}`),
   reminders: () => req("GET", "/api/reminders"),
-  addReminder: (text, due_at, repeat = "") => req("POST", "/api/reminders", { text, due_at, repeat }),
+  addReminder: (text, due_at, repeat = "") => queueable("POST", "/api/reminders", { text, due_at, repeat }),
   editReminder: (id, patch) => req("PATCH", `/api/reminders/${id}`, patch),
   cancelReminder: (id) => req("DELETE", `/api/reminders/${id}`),
   clearAll: (docs = false) => req("DELETE", `/api/data${docs ? "?docs=true" : ""}`),

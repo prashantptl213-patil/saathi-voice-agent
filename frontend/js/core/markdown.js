@@ -25,7 +25,7 @@ export function renderMarkdown(src) {
       i++;
       while (i < lines.length && !/^```/.test(lines[i])) buf.push(lines[i++]);
       i++;
-      html += `<pre><code>${buf.join("\n")}</code></pre>`;
+      html += `<pre><button class="copy-code" type="button" aria-label="Copy code">Copy</button><code>${buf.join("\n")}</code></pre>`;
       continue;
     }
     let m = l.match(/^(#{1,3})\s+(.*)$/);
