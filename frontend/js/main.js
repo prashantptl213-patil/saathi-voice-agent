@@ -64,6 +64,7 @@ function connect() {
     retries = 0;
     $("connDot").className = "dot on";
     $("connText").textContent = "Connected";
+    statusPill();
     hideBanner("reconnect");
   };
   ws.onclose = (e) => {
@@ -73,6 +74,7 @@ function connect() {
       app.generating = false;
       $("connDot").className = "dot wait";
       $("connText").textContent = "Paused";
+      statusPill();
       showBanner("reconnect", `Paused after ${app.config?.idle_disconnect_min} idle minutes to save server cost. Reminders won't ring while paused.`,
         "warn", { label: "Reconnect", run: resume });
       setUi(restState());
@@ -83,6 +85,7 @@ function connect() {
     app.generating = false;
     $("connDot").className = "dot wait";
     $("connText").textContent = "Reconnecting…";
+    statusPill();
     // exponential backoff with jitter, so many tabs don't all retry at the same moment
     const delay = Math.round(Math.min(10000, 1000 * 2 ** retries++) * (0.7 + Math.random() * 0.6));
     showBanner("reconnect", `Connection lost — reconnecting in ${Math.round(delay / 1000)} s…`, "warn",
@@ -193,7 +196,8 @@ function onMessage(m) {
       chat.clearFollowups();
       turnEl[m.turn] = chat.append(chat.assistantMessage());
       chat.setStatus(turnEl[m.turn], "Thinking");
-      caption(`You said: <b>${escapeHtml(m.text)}</b>`);
+      lastSaid = m.text;
+      caption(lastSaidHtml());
       if (m.conversation_id) sidebar.touch(m.conversation_id);
       updateSend();
       break;
@@ -339,12 +343,25 @@ function setUi(s) {
   micBtn.setAttribute("aria-label", prefs.mic_mode === "ptt" ? "Hold to talk" : MIC_LABEL[s]);
   voice.setState(s);
   if (voice.isOpen()) pwa.keepAwake(s !== "idle");   // screen stays on while voice mode is busy
-  if (s === "listening") caption(prefs.mic_mode === "ptt" ? "Hold the mic or <kbd>Space</kbd> to talk" : "Listening… just speak");
+  // the pill says what Saathi is doing; the caption next to it shows the last thing you said
+  if (s === "listening") caption(prefs.mic_mode === "ptt" ? "Hold the mic or <kbd>Space</kbd> to talk" : lastSaidHtml() || "just speak");
   else if (s === "waiting") caption(`Say “<b>Hey ${escapeHtml(wake.assistantName())}</b>” to talk`);
-  else if (s === "hearing") caption("Hearing you…");
-  else if (s === "transcribing") caption("Transcribing…");
-  else if (s === "idle" && !$("caption").innerHTML.includes("catch")) caption("");
+  else if (s === "hearing" || s === "transcribing") caption(lastSaidHtml());
+  else if (s === "idle" && !$("caption").innerHTML.includes("catch")) caption(lastSaidHtml());
+  statusPill();
   updateSend();
+}
+
+// ---- status pill under the conversation: "● Ready | “last thing you said”"
+const PILL = { idle: "Ready", listening: "Listening", waiting: "Waiting for wake word", hearing: "Hearing you",
+  transcribing: "Transcribing", thinking: "Thinking", speaking: "Speaking" };
+let lastSaid = "";
+const lastSaidHtml = () => (lastSaid ? `“${escapeHtml(lastSaid)}”` : "");
+
+function statusPill() {
+  const state = app.connected ? app.ui : "offline";
+  $("statusPill").dataset.state = state;
+  $("spState").textContent = app.connected ? PILL[app.ui] || "Ready" : $("connText").textContent || "Offline";
 }
 
 function caption(html) {
@@ -356,9 +373,10 @@ function updateSend() {
   const busy = app.generating || player.playing;
   sendBtn.classList.toggle("stop", busy);
   sendBtn.innerHTML = "";
-  if (busy) { sendBtn.append(iconEl("stop")); sendBtn.setAttribute("aria-label", "Stop"); sendBtn.disabled = false; }
+  if (busy) { sendBtn.textContent = "Stop"; sendBtn.setAttribute("aria-label", "Stop"); sendBtn.disabled = false; }
   else if (textPending) { sendBtn.append(h("span", { class: "spin", "aria-hidden": "true" })); sendBtn.setAttribute("aria-label", "Sending"); sendBtn.disabled = true; }
-  else { sendBtn.append(iconEl("up")); sendBtn.setAttribute("aria-label", "Send message"); sendBtn.disabled = !input.value.trim(); }
+  else { sendBtn.textContent = "Send"; sendBtn.setAttribute("aria-label", "Send message"); sendBtn.disabled = !input.value.trim(); }
+  $("quickChips").classList.toggle("away", !!input.value.trim());   // back once the box is empty again
 }
 
 function iconEl(name) { const s = h("span"); s.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${name}"/></svg>`; return s.firstChild; }
@@ -415,6 +433,31 @@ function setChatTitle(title) {
   $("chatTitle").textContent = t;
   $("chatTitle").title = t;
   document.title = title ? `${title} · Saathi` : "Saathi";
+}
+
+function moreMenuItems() {
+  const c = app.conversationId ? sidebar.get(app.conversationId) : null;
+  const dark = isDark();
+  return [
+    { label: "New conversation", icon: "plus", run: newChat },
+    ...(c ? ["sep", ...sidebar.chatMenu(c)] : []),
+    "sep",
+    { label: "Timers & reminders", icon: "panel", run: () => drawer.open("timers") },
+    { label: "Lists & notes", icon: "panel", run: () => drawer.open("personal") },
+    { label: "Docs", icon: "clip", run: () => drawer.open("docs") },
+    { label: "Settings", icon: "panel", run: () => drawer.open("settings") },
+    "sep",
+    { label: "Voice mode (full screen)", icon: "wave", run: () => voice.openVoice() },
+    prefs.mic_mode === "ptt"
+      ? { label: "Switch to hands-free", icon: "mic", run: () => setMicMode("handsfree") }
+      : { label: "Switch to push-to-talk", icon: "mic", run: () => setMicMode("ptt") },
+    { label: prefs.mute ? "Unmute voice replies" : "Mute voice replies", icon: prefs.mute ? "speaker" : "mute", run: () => setMute(!prefs.mute) },
+    { label: dark ? "Light theme" : "Dark theme", icon: dark ? "sun" : "moon",
+      run: () => { savePrefs({ theme: dark ? "light" : "dark" }); applyTheme(); drawer.syncSettingsForm(); } },
+    translate.menuItem(),
+    ...(!$("installBtn").hidden ? [{ label: "Install app", icon: "download", run: () => $("installBtn").click() }] : []),
+    { label: "Keyboard shortcuts", icon: "keyboard", run: showShortcuts },
+  ];
 }
 
 function chatMenuItems() {
@@ -805,6 +848,10 @@ function syncWakeToggle() {
 
 function bindTopBarAndChips() {
   syncWakeToggle();
+  // a shorter hint on narrow phones, so it fits on one line
+  const fitPlaceholder = () => { if (!app.translate) input.placeholder = matchMedia("(max-width: 480px)").matches ? "Ask Saathi…" : "Ask Saathi in Hinglish, Hindi, or English…"; };
+  fitPlaceholder();
+  matchMedia("(max-width: 480px)").addEventListener("change", fitPlaceholder);
   $("wakeToggle").addEventListener("click", () => {
     savePrefs({ wake_word: !prefs.wake_word });
     drawer.syncSettingsForm();
@@ -818,7 +865,11 @@ function bindTopBarAndChips() {
   $("quickChips").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.open) drawer.open(b.dataset.open);
+    if (b.dataset.open) {
+      drawer.open(b.dataset.open);
+      const target = b.dataset.focus ? $(b.dataset.focus) : $("panel-personal").querySelector(".list-sec .inline-form input") || $("listName");
+      setTimeout(() => target?.focus(), 150);
+    }
     else sendText(b.dataset.say);
   });
   // the chips step aside while you type
@@ -885,6 +936,8 @@ function wire() {
     msg.classList.toggle("show-actions", on);
   });
   $("chatMenuBtn").addEventListener("click", (e) => { e.stopPropagation(); menu($("chatMenuBtn"), chatMenuItems()); });
+  $("moreBtn").addEventListener("click", (e) => { e.stopPropagation(); menu($("moreBtn"), moreMenuItems()); });
+  $("prefsLink").addEventListener("click", () => drawer.open("settings"));
   translate.init(send);
   $("chatTitle").addEventListener("dblclick", () => { const c = sidebar.get(app.conversationId); if (c) renameChat(c); });
   $("shortcutsLink").addEventListener("click", showShortcuts);

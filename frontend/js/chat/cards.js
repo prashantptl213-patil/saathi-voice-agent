@@ -100,22 +100,12 @@ function note(c) {
 
 // ---- list: tick items right in the chat ----
 function list(c) {
-  const el = h("div", { class: "card list-card" });
-  draw(c);
-  function draw(lst) {
-    const open = lst.items.filter((i) => !i.done).length;
-    el.replaceChildren(
-      h("div", { class: "card-head" }, h("b", { text: `${listIcon(lst.name)} ${title(lst.name)} list` }), h("small", { text: `${open} left` }),
-        h("button", { type: "button", class: "btn small", text: "All lists", onclick: () => emit("open-page", "lists") })),
-      lst.items.length
-        ? h("ul", { class: "lc-items" }, ...lst.items.map((i) => h("li", { class: i.done ? "done" : "" },
-          h("label", {}, h("input", { type: "checkbox", checked: i.done || null, onchange: async (e) => {
-            try { draw(await api.editListItem(lst.id, i.id, { done: e.target.checked })); emit("lists-changed"); }
-            catch (err) { e.target.checked = !e.target.checked; toast(err.message, { type: "error" }); }
-          } }), h("span", { text: i.text })))))
-        : h("p", { class: "hint", text: "This list is empty." }));
-  }
-  return el;
+  const open = c.items.filter((i) => !i.done);
+  return h("div", { class: "card list-card compact" },
+    h("div", { class: "lc-main" },
+      h("small", { text: `${title(c.name)} list · ${open.length} left` }),
+      h("b", { text: open.length ? open.map((i) => title(i.text)).join(", ") : "All done" })),
+    h("button", { type: "button", class: "btn small", text: "View list", onclick: () => emit("open-page", "lists") }));
 }
 export const listIcon = (name) => (/shop|grocer|kirana|sabzi|market|buy/i.test(name || "") ? "🛒" : /pack|travel|trip/i.test(name || "") ? "🧳" : "📋");
 export const title = (s) => (s || "").replace(/(^|\s)\S/g, (m) => m.toUpperCase());

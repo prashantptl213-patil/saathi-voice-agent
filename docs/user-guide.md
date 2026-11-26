@@ -6,9 +6,12 @@
   Yesterday / Last 7 days / Older. Each chat's **⋯** menu has *Rename*, *Pin*, *Export as Markdown* and *Delete*.
   A deleted chat can be brought back with **Undo** for a few seconds. On phones the sidebar slides over the page.
 - **Header**: the chat's title (double-click to rename) and its **⋯** menu (*New chat*, *Rename*, *Pin*, *Export*,
-  *Delete*, *Keyboard shortcuts*), connection status and Gemini model, then the **Hey Saathi** switch (wake word
-  on/off), voice mode and the panel button. Language and theme are in Settings. Model loading and reconnect
-  messages show in a slim bar under the header.
+  *Delete*, *Keyboard shortcuts*). The top bar has the **Hey Saathi** pill (wake word on/off) and **More**: new
+  conversation, this chat's options, the panels (Timers, Lists & notes, Docs, Settings), full-screen voice mode,
+  push-to-talk, mute, theme, translate mode and shortcuts. The speech language and **Preferences** are at the
+  bottom of the sidebar. Model loading and reconnect messages show in a slim bar under the top bar.
+- **Bottom bar**: a status pill (*Ready*, *Listening*, *Thinking*, *Speaking*… and the last thing you said), quick
+  chips, then the round mic button, the message box and **Send**.
 - **Messages**: your messages are on the right, Saathi's on the left. On a computer, hover over a message to see
   its actions; on a phone, tap the message.
   - **Your messages**: *Copy*, *Edit* (change it and press *Save & send*: the replies after it are replaced) and
@@ -28,7 +31,7 @@
   - **Enter** sends, and **Shift+Enter** adds a new line.
   - 📎 adds a file to your documents.
   - The send button turns into **Stop** while Saathi is answering.
-- **Quick chips** above the message box: *Brief me*, *5 min timer*, *Shopping list*, *Weather*, *Notes*. They step
+- **Quick chips**: *5 min chai timer*, *Add groceries*, *Quick note*, *Bengaluru weather*, *Brief me*. They step
   aside while you type.
 - **Panel**:
   - *Timers*: running timers with one-tap 1/5/10/15/30 min starts, and your reminders (text, date and time, repeat)

@@ -2,7 +2,6 @@
 import { $ } from "../core/dom.js";
 import { app } from "../core/state.js";
 import { toast } from "../core/toast.js";
-import { assistantName } from "../voice/wake.js";
 
 const LABEL = { auto: "Hindi ⇄ English", en: "Into English", hi: "Into Hindi" };
 let send = () => false;
@@ -16,7 +15,8 @@ export function render() {
   const on = !!app.translate;
   $("translateBar").hidden = !on;
   if (on) $("translateTarget").value = app.translate;
-  $("input").placeholder = on ? "Type or say something to translate…" : `Message ${assistantName()}…`;
+  $("input").placeholder = on ? "Type or say something to translate…"
+    : matchMedia("(max-width: 480px)").matches ? "Ask Saathi…" : "Ask Saathi in Hinglish, Hindi, or English…";
 }
 
 export function menuItem() {

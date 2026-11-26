@@ -29,16 +29,28 @@
     <!-- ============ left sidebar: conversations ============ -->
     <aside class="sidebar" id="sidebar" aria-label="Conversations">
       <div class="brand">
-        <img src="/static/icons/logo.svg" alt="" width="34" height="34" />
-        <div class="brand-text"><b>Saathi</b><small>Voice assistant · EN · हिंदी</small></div>
+        <button class="icon-btn" id="sbCollapse" type="button" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="i"><use href="#i-menu"/></svg></button>
+        <span class="brand-mark" aria-hidden="true">सा</span>
+        <b class="brand-name">Saathi</b>
+        <span class="brand-badge">Voice Companion</span>
       </div>
       <div class="sb-top">
-        <button class="btn btn-new primary" id="newChat" type="button"><svg class="i"><use href="#i-plus"/></svg>New chat</button>
-        <button class="icon-btn" id="sbCollapse" type="button" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="i"><use href="#i-sidebar"/></svg></button>
+        <button class="btn btn-new primary" id="newChat" type="button"><svg class="i"><use href="#i-plus"/></svg>New conversation</button>
       </div>
       <div class="sb-search"><input id="convSearch" type="search" placeholder="Search chats" aria-label="Search conversations" autocomplete="off" /></div>
       <nav class="conv-list" id="convList" aria-label="Conversation list"></nav>
-      <div class="sb-foot"><span id="sbUser"></span><span id="appVersion" title="Saathi version">local · free</span><button type="button" class="linkish" id="installBtn" hidden>Install app</button><form method="post" action="/logout" id="logoutForm" hidden><button type="submit" class="linkish">Log out</button></form></div>
+      <div class="sb-foot">
+        <label class="sr-only" for="langMode">Speech language</label>
+        <select class="lang-select" id="langMode" title="Speech language">
+          <option value="auto">Auto · EN + हिंदी</option>
+          <option value="en">English</option>
+          <option value="hi">Hinglish / हिंदी</option>
+        </select>
+        <button type="button" class="linkish" id="prefsLink">Preferences</button>
+        <button type="button" class="linkish" id="installBtn" hidden>Install app</button>
+        <form method="post" action="/logout" id="logoutForm" hidden><button type="submit" class="linkish">Log out</button></form>
+        <span id="sbUser" hidden></span><span id="appVersion" hidden>local · free</span>
+      </div>
     </aside>
     <div class="scrim" id="scrim" hidden></div>
 
@@ -57,30 +69,26 @@
           <button class="icon-btn more" id="chatMenuBtn" type="button" aria-label="Chat options" title="Chat options" aria-haspopup="menu" aria-expanded="false"><svg class="i"><use href="#i-more"/></svg></button>
         </div>
         <div class="spacer"></div>
-        <!-- kept for the code that drives them; language and theme live in Settings now -->
-        <label class="sr-only" for="langMode">Language</label>
-        <select class="select lang" id="langMode" title="Speech language" hidden>
-          <option value="auto">Auto</option>
-          <option value="en">English</option>
-          <option value="hi">हिंदी / Hinglish</option>
-        </select>
+        <!-- theme, voice mode and the panel are in the More menu; these stay for the code that drives them -->
         <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode" title="Theme" hidden><svg class="i"><use href="#i-moon"/></svg></button>
         <button class="wake-toggle" id="wakeToggle" type="button" role="switch" aria-checked="false"
                 title="When on, Saathi only answers after “Hey Saathi”">
           <span class="wt-track" aria-hidden="true"><span class="wt-knob"></span></span><span class="wt-label">Hey Saathi</span>
         </button>
-        <button class="icon-btn" id="voiceModeBtn" type="button" aria-label="Open voice mode" title="Voice mode"><svg class="i"><use href="#i-wave"/></svg></button>
-        <button class="icon-btn" id="drawerBtn" type="button" aria-label="Open panel: timers, lists and notes, docs, settings" aria-expanded="false" title="Panel"><svg class="i"><use href="#i-panel"/></svg></button>
+        <button class="icon-btn" id="voiceModeBtn" type="button" aria-label="Open voice mode" title="Voice mode" hidden><svg class="i"><use href="#i-wave"/></svg></button>
+        <button class="icon-btn" id="drawerBtn" type="button" aria-label="Open panel: timers, lists and notes, docs, settings" aria-expanded="false" title="Panel" hidden><svg class="i"><use href="#i-panel"/></svg></button>
+        <button class="more-btn" id="moreBtn" type="button" aria-haspopup="menu" aria-expanded="false">More <svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
       </header>
       <div class="banner" id="banner" role="status" hidden></div>
 
       <section class="messages" id="messages" aria-label="Conversation">
         <div class="empty" id="empty">
-          <div class="hero-mark" aria-hidden="true"><img src="/static/icons/logo.svg" alt="" width="72" height="72" /></div>
-          <h2 id="greeting">Namaste!</h2>
-          <p>Talk or type in English, Hindi or Hinglish. I can check weather, cricket, the web, your notes and documents.</p>
-          <div class="hero-pill"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>Tap the mic and just talk</div>
-          <div class="suggest" id="suggest"></div>
+          <article class="msg assistant welcome">
+            <div class="avatar" aria-hidden="true">S</div>
+            <div class="body"><div class="bubble"><div class="md"><p><span id="greeting">Namaste</span>! Main Saathi hoon. How can I help
+              you today: set a timer, update a list, jot a quick note, or just chat?</p></div></div></div>
+          </article>
+          <div class="suggest" id="suggest" hidden></div>
         </div>
         <div class="msg-inner" id="msgInner">
           <div class="top-sentinel" id="topSentinel"></div>
@@ -100,19 +108,22 @@
           </select>
           <button class="btn small" id="translateExit" type="button">Exit</button>
         </div>
-        <div class="caption" id="caption" aria-live="polite"></div>
+        <div class="status-pill" id="statusPill" data-state="idle">
+          <i class="sp-dot" aria-hidden="true"></i><span class="sp-state" id="spState">Ready</span>
+          <span class="caption" id="caption" aria-live="polite"></span>
+        </div>
         <div class="quick-chips" id="quickChips" role="group" aria-label="Quick actions">
-          <button type="button" data-say="Good morning, brief me">☀️ Brief me</button>
-          <button type="button" data-say="5 minute ka timer lagao">⏱ 5 min timer</button>
-          <button type="button" data-say="What's on my shopping list?">🛒 Shopping list</button>
-          <button type="button" data-say="What's the weather today?">🌤 Weather</button>
-          <button type="button" data-open="personal">📝 Notes</button>
+          <button type="button" data-say="5 minute ka chai timer lagao">5 min chai timer</button>
+          <button type="button" data-open="personal">Add groceries</button>
+          <button type="button" data-open="personal" data-focus="noteText">Quick note</button>
+          <button type="button" data-say="Bengaluru ka mausam kaisa hai?">Bengaluru weather</button>
+          <button type="button" data-say="Good morning, brief me">Brief me</button>
         </div>
         <form class="composer" id="composer" autocomplete="off">
           <button class="icon-btn" id="attachBtn" type="button" aria-label="Attach file to your documents" title="Add to documents"><svg class="i"><use href="#i-clip"/></svg></button>
           <input type="file" id="attachInput" multiple accept=".pdf,.docx,.txt,.md,.csv,.json" hidden />
           <label class="sr-only" for="input">Message</label>
-          <textarea id="input" rows="1" placeholder="Message Saathi…" enterkeyhint="send"></textarea>
+          <textarea id="input" rows="1" placeholder="Ask Saathi in Hinglish, Hindi, or English…" enterkeyhint="send"></textarea>
           <div class="voice-ctl">
             <div class="mode-toggle" role="radiogroup" aria-label="Microphone mode">
               <button type="button" role="radio" data-mode="handsfree" aria-checked="true" title="Hands-free: just talk">Hands-free</button>

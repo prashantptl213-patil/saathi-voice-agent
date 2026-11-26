@@ -9,6 +9,17 @@ import { moreButton, undoable } from "../core/ui.js";
 let items = [];
 let query = "";
 
+// "10:42" today, "Yesterday", "Mon", or "24 Nov"
+function when(iso) {
+  const d = new Date(iso), now = new Date();
+  if (Number.isNaN(d.getTime())) return "";
+  const days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 86400000);
+  if (days <= 0) return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (days === 1) return "Yesterday";
+  if (days < 7) return d.toLocaleDateString([], { weekday: "short" });
+  return d.toLocaleDateString([], { day: "numeric", month: "short" });
+}
+
 function group(c) {
   if (c.pinned) return "Pinned";
   const d = new Date(c.updated_at), now = new Date();
@@ -62,7 +73,8 @@ export function render() {
 function row(c) {
   const el = h("div", { class: "conv" + (c.id === app.conversationId ? " active" : ""), dataset: { id: c.id } });
   const open = h("button", { type: "button", class: "conv-open", title: c.title, "aria-current": c.id === app.conversationId ? "page" : null,
-    onclick: () => emit("open-conversation", c.id) }, c.title);
+    onclick: () => emit("open-conversation", c.id) },
+  h("span", { class: "conv-title", text: c.title }), h("small", { class: "conv-sub", text: when(c.updated_at) }));
   if (c.pinned) { const p = h("span", { class: "pin-mark", title: "Pinned" }); p.append(icon("pin")); open.append(p); }
   const actions = h("div", { class: "conv-actions" }, moreButton(`Options for ${c.title}`, () => chatMenu(c, el)));
   el.append(open, actions);
