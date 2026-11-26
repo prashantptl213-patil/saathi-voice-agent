@@ -158,23 +158,51 @@ def _search_sync(query: str, max_results: int, news: bool) -> list[dict]:
 )
 async def web_search(query: str, news: bool = False, max_results: int = 5) -> dict:
     max_results = max(1, min(int(max_results or 5), 8))
+    news = bool(news) or bool(_NEWS_QUERY.search(query or ""))
     if news and settings.currents_api_key:
-        try:
-            results = await _currents_news(query, max_results)
-            if results:
-                return {"query": query, "source": "Currents API", "results": results}
-        except Exception:  # noqa: BLE001
-            pass  # fall back to DuckDuckGo
+        # Currents and DuckDuckGo side by side, then merged: Currents first, web results fill the gaps
+        cur, web = await asyncio.gather(_currents_news(query, max_results), _ddg(query, max_results, True),
+                                        return_exceptions=True)
+        cur = [] if isinstance(cur, BaseException) else cur
+        if isinstance(web, BaseException):
+            if not cur:
+                raise web
+            web = []
+        results = _merge(cur, web, max_results)
+        sources = (["Currents API"] if cur else []) + (["web search"] if web else [])
+        return {"query": query, "source": " + ".join(sources), "results": results}
+    return {"query": query, "results": await _ddg(query, max_results, news)}
+
+
+# "news", "headlines", "khabar"... in the query means a news search even if the model didn't say so
+_NEWS_QUERY = re.compile(r"\b(news|headlines?|khabar|khabren|samachar|breaking)\b", re.I)
+
+
+async def _ddg(query: str, max_results: int, news: bool) -> list[dict]:
     try:
-        results = await asyncio.to_thread(_search_sync, query, max_results, bool(news))
-    except Exception as e:  # noqa: BLE001
-        if news:  # news endpoint is flakier; retry as text search
-            results = await asyncio.to_thread(_search_sync, query, max_results, False)
-        else:
-            raise e
+        results = await asyncio.to_thread(_search_sync, query, max_results, news)
+    except Exception:
+        if not news:
+            raise
+        results = await asyncio.to_thread(_search_sync, query, max_results, False)  # news endpoint is flakier
     for r in results:
         r["site"] = _site(r.get("url") or "")
-    return {"query": query, "results": results}
+    return results
+
+
+def _merge(first: list[dict], second: list[dict], limit: int) -> list[dict]:
+    """Interleave two result lists, dropping repeats (same URL or same title)."""
+    out, seen = [], set()
+    for pair in zip(first + [None] * len(second), second + [None] * len(first)):
+        for r in pair:
+            if not r:
+                continue
+            keys = {(r.get("url") or "").split("?")[0].rstrip("/").lower(), re.sub(r"\W+", "", (r.get("title") or "").lower())} - {""}
+            if keys & seen:
+                continue
+            seen |= keys
+            out.append(r)
+    return out[:limit]
 
 
 # Currents API (free key, 600 calls/day). The key goes in a header so it never shows up in URLs or logs.

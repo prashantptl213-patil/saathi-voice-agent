@@ -29,6 +29,7 @@ def test_currents_used_when_key_set(monkeypatch):
     seen = []
     monkeypatch.setattr(settings, "currents_api_key", "test-key")
     _patch_client(monkeypatch, _fake_transport(seen))
+    monkeypatch.setattr(builtin, "_search_sync", lambda q, n, news: [])
     res = asyncio.run(builtin.web_search("latest news on Bangalore metro", news=True, max_results=5))
     assert res["source"] == "Currents API"
     assert res["results"][0]["title"] == "Metro Yellow Line opens"
@@ -55,7 +56,36 @@ def test_falls_back_to_web_search(monkeypatch):
     monkeypatch.setattr(builtin, "_currents_news", boom)
     monkeypatch.setattr(builtin, "_search_sync", lambda q, n, news: [{"title": "ddg", "url": "https://x.in/1"}])
     res = asyncio.run(builtin.web_search("cricket news", news=True))
-    assert res["results"][0]["title"] == "ddg" and "source" not in res
+    assert res["results"][0]["title"] == "ddg" and res["source"] == "web search"
+
+
+def test_news_merges_currents_and_web(monkeypatch):
+    monkeypatch.setattr(settings, "currents_api_key", "test-key")
+
+    async def cur(q, n):
+        return [{"title": "Metro opens", "url": "https://a.in/1"}, {"title": "RBI holds rate", "url": "https://b.in/2"}]
+    calls = []
+
+    def ddg(q, n, news):
+        calls.append(news)
+        return [{"title": "Metro Opens!", "url": "https://c.in/9"}, {"title": "IPL auction", "url": "https://d.in/3"}]
+    monkeypatch.setattr(builtin, "_currents_news", cur)
+    monkeypatch.setattr(builtin, "_search_sync", ddg)
+    # no news=True from the model: the word "news" in the query is enough
+    res = asyncio.run(builtin.web_search("today's news", max_results=5))
+    assert calls == [True]
+    assert res["source"] == "Currents API + web search"
+    assert [r["title"] for r in res["results"]] == ["Metro opens", "RBI holds rate", "IPL auction"]  # duplicate dropped
+
+
+def test_plain_search_does_not_call_currents(monkeypatch):
+    monkeypatch.setattr(settings, "currents_api_key", "test-key")
+
+    async def never(*a):
+        raise AssertionError("Currents called for a non-news query")
+    monkeypatch.setattr(builtin, "_currents_news", never)
+    monkeypatch.setattr(builtin, "_search_sync", lambda q, n, news: [{"title": "x", "url": "https://x.in"}])
+    assert asyncio.run(builtin.web_search("height of mount everest"))["results"][0]["title"] == "x"
 
 
 def test_no_key_skips_currents(monkeypatch):
