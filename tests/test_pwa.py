@@ -85,3 +85,12 @@ def test_cache_headers(client):
     if pwa.vendor_ready():
         r = client.get("/static/vendor/ort/ort-wasm-simd-threaded.wasm")
         assert r.headers["content-type"] == "application/wasm" and "immutable" in r.headers["cache-control"]
+
+
+def test_every_local_url_in_index_html_exists():
+    import re
+
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    for url in re.findall(r'(?:src|href)="(/static/[^"]+)"', html):
+        assert (STATIC / url.removeprefix("/static/")).exists(), url
+    assert "/frontend/" not in html   # files are served under /static/

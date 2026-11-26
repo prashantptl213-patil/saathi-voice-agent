@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/static/icons/favicon-32.png" sizes="32x32" type="image/png" />
-  <link rel="icon" href="/frontend/icons/logo.svg" type="image/svg+xml" />
+  <link rel="icon" href="/static/icons/logo.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png" />
   <script>
     // apply the saved theme before first paint (no flash)
@@ -29,7 +29,7 @@
     <!-- ============ left sidebar: conversations ============ -->
     <aside class="sidebar" id="sidebar" aria-label="Conversations">
       <div class="brand">
-        <img src="/frontend/icons/logo.svg" alt="" width="34" height="34" />
+        <img src="/static/icons/logo.svg" alt="" width="34" height="34" />
         <div class="brand-text"><b>Saathi</b><small>Voice assistant · EN · हिंदी</small></div>
       </div>
       <div class="sb-top">
@@ -71,7 +71,7 @@
 
       <section class="messages" id="messages" aria-label="Conversation">
         <div class="empty" id="empty">
-          <div class="hero-mark" aria-hidden="true"><img src="/frontend/icons/logo.svg" alt="" width="72" height="72" /></div>
+          <div class="hero-mark" aria-hidden="true"><img src="/static/icons/logo.svg" alt="" width="72" height="72" /></div>
           <h2 id="greeting">Namaste!</h2>
           <p>Talk or type in English, Hindi or Hinglish. I can check weather, cricket, the web, your notes and documents.</p>
           <div class="hero-pill"><svg class="i" aria-hidden="true"><use href="#i-mic"/></svg>Tap the mic and just talk</div>
@@ -116,7 +116,7 @@
     </main>
 
     <!-- ============ right drawer ============ -->
-    <aside class="drawer" id="drawer" aria-label="Panel" hidden>
+    <aside class="drawer" id="drawer" role="complementary" aria-label="Panel" hidden>
       <div class="drawer-head">
         <h2 id="drawerTitle">Panel</h2>
         <button class="icon-btn" id="drawerClose" type="button" aria-label="Close panel"><svg class="i"><use href="#i-x"/></svg></button>
@@ -243,7 +243,10 @@
 
         </section><section class="card-sec"><h3>Appearance &amp; data</h3>
         <label class="field"><span>Theme</span><select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-        <button class="btn danger" type="button" id="clearData">Clear all data…</button>
+        <div class="form-row">
+          <button class="btn" type="button" id="resetSettings">Reset settings to defaults</button>
+          <button class="btn danger" type="button" id="clearData">Clear all data…</button>
+        </div>
         <p class="hint" id="healthInfo"></p>
         </section>
       </div>

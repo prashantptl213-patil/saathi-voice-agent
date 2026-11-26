@@ -946,3 +946,7 @@ input[type=range], .check input { accent-color: var(--accent); }
   border: 1px solid var(--line); background: var(--surface); color: var(--text-2); cursor: pointer; opacity: .75; }
 .copy-code:hover, .copy-code:focus-visible { opacity: 1; }
 @media (hover: hover) { .msg pre .copy-code { opacity: 0; } .msg pre:hover .copy-code, .msg pre .copy-code:focus-visible { opacity: .9; } }
+
+/* pinned notes stay on top with a light tint */
+.item.pinned { background: var(--accent-soft); border-radius: 12px; }
+.lat-summary th[scope="row"] { text-align: left; font-weight: 500; }

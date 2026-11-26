@@ -79,6 +79,7 @@ export const api = {
   notes: () => req("GET", "/api/notes"),
   addNote: (text) => queueable("POST", "/api/notes", { text }),
   editNote: (id, text) => req("PATCH", `/api/notes/${id}`, { text }),
+  pinNote: (id, pinned) => req("PATCH", `/api/notes/${id}`, { pinned }),
   deleteNote: (id) => req("DELETE", `/api/notes/${id}`),
   reminders: () => req("GET", "/api/reminders"),
   addReminder: (text, due_at, repeat = "") => queueable("POST", "/api/reminders", { text, due_at, repeat }),

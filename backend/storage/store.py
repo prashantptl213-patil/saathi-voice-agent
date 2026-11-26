@@ -82,6 +82,8 @@ class Store:
             cols = {r[1] for r in c.execute("PRAGMA table_info(reminders)").fetchall()}
             if "repeat" not in cols:   # databases from before repeating reminders
                 c.execute("ALTER TABLE reminders ADD COLUMN repeat TEXT NOT NULL DEFAULT ''")
+            if "pinned" not in {r[1] for r in c.execute("PRAGMA table_info(notes)").fetchall()}:
+                c.execute("ALTER TABLE notes ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0")
 
     @contextmanager
     def _conn(self):
@@ -103,10 +105,10 @@ class Store:
         with self._conn() as c:
             if query:
                 rows = c.execute(
-                    "SELECT * FROM notes WHERE text LIKE ? ORDER BY id DESC LIMIT ?", (f"%{query}%", limit)
+                    "SELECT * FROM notes WHERE text LIKE ? ORDER BY pinned DESC, id DESC LIMIT ?", (f"%{query}%", limit)
                 ).fetchall()
             else:
-                rows = c.execute("SELECT * FROM notes ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+                rows = c.execute("SELECT * FROM notes ORDER BY pinned DESC, id DESC LIMIT ?", (limit,)).fetchall()
             return [dict(r) for r in rows]
 
     def get_note(self, note_id: int) -> dict | None:
@@ -114,9 +116,10 @@ class Store:
             r = c.execute("SELECT * FROM notes WHERE id = ?", (note_id,)).fetchone()
             return dict(r) if r else None
 
-    def update_note(self, note_id: int, text: str) -> dict | None:
+    def update_note(self, note_id: int, text: str | None = None, pinned: bool | None = None) -> dict | None:
         with self._lock, self._conn() as c:
-            if c.execute("UPDATE notes SET text = ? WHERE id = ?", (text, note_id)).rowcount == 0:
+            if c.execute("UPDATE notes SET text = COALESCE(?, text), pinned = COALESCE(?, pinned) WHERE id = ?",
+                         (text, None if pinned is None else int(pinned), note_id)).rowcount == 0:
                 return None
         return self.get_note(note_id)
 

@@ -35,7 +35,9 @@ async def add_note(body: dict = Body(...)):
 
 @router.patch("/api/notes/{nid}")
 async def edit_note(nid: int, body: dict = Body(...)):
-    n = storage.db.update_note(nid, _note_text(body))
+    text = _note_text(body) if "text" in body else None
+    pinned = bool(body["pinned"]) if "pinned" in body else None
+    n = storage.db.update_note(nid, text, pinned)
     if not n:
         raise HTTPException(404, "not found")
     return n

@@ -21,7 +21,21 @@ export function open(tab = current) {
   $("app").classList.add("drawer-open");
   $("drawerBtn").setAttribute("aria-expanded", "true");
   select(tab);
-  if (window.matchMedia("(max-width: 767px)").matches) $("scrim").hidden = false;
+  if (overlay()) $("scrim").hidden = false;
+  document.querySelector(".tab[aria-selected='true']")?.focus();
+}
+
+// on phones the drawer covers the page, so Tab should stay inside it
+const overlay = () => window.matchMedia("(max-width: 767px)").matches;
+
+function trapFocus(e) {
+  if (e.key !== "Tab" || !overlay() || !isOpen()) return;
+  const items = [...$("drawer").querySelectorAll("button, [href], input, select, textarea, [tabindex]:not([tabindex='-1'])")]
+    .filter((el) => !el.disabled && el.offsetParent !== null);
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
 }
 
 export function close() {
@@ -62,6 +76,7 @@ export function init() {
     next.focus();
   });
   $("drawerClose").addEventListener("click", close);
+  $("drawer").addEventListener("keydown", trapFocus);
   bindDocs();
   bindNotes();
   bindLists();

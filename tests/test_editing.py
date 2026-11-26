@@ -107,3 +107,13 @@ def test_edit_and_resend_replaces_the_rest(client):
     texts = [m["text"] for m in cs.messages(cid)]
     assert texts == ["weather in delhi", "reply to weather in delhi"]      # the old turns are gone
     assert calls[-1] == "weather in delhi"
+
+
+def test_pinned_notes_come_first(client):
+    c, _, _ = client
+    a = c.post("/api/notes", json={"text": "first"}).json()
+    c.post("/api/notes", json={"text": "second"})
+    assert c.patch(f"/api/notes/{a['id']}", json={"pinned": True}).json()["pinned"] == 1
+    assert [n["text"] for n in c.get("/api/notes").json()["notes"]] == ["first", "second"]
+    assert c.patch(f"/api/notes/{a['id']}", json={"pinned": False}).json()["text"] == "first"   # text untouched
+    assert [n["text"] for n in c.get("/api/notes").json()["notes"]] == ["second", "first"]

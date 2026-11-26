@@ -1,7 +1,7 @@
 // Settings tab: personality & memory, notifications, voice, listening, model, data.
 import { api } from "../core/api.js";
 import { $, h, iconBtn } from "../core/dom.js";
-import { emit, prefs, savePrefs } from "../core/state.js";
+import { DEFAULTS, emit, prefs, savePrefs } from "../core/state.js";
 import { toast } from "../core/toast.js";
 import { ask, undoable } from "../core/ui.js";
 import * as push from "../features/push.js";
@@ -145,6 +145,13 @@ export function bindSettings() {
     const lang = b.dataset.preview;
     emit("preview", { lang, voice: $(lang === "hi" ? "voiceHi" : "voiceEn").value });
   }));
+  $("resetSettings").addEventListener("click", async () => {
+    const r = await ask({ title: "Reset settings?", body: "Voices, speed, listening, personality and display go back to the defaults. Your chats, notes and reminders stay.",
+      confirm: "Reset" });
+    if (!r.ok) return;
+    savePrefs({ ...DEFAULTS });
+    location.reload();   // simplest way to apply every setting cleanly
+  });
   $("clearData").addEventListener("click", async () => {
     const r = await ask({ title: "Clear all data?", body: "This deletes all chats, notes and reminders. It can't be undone.",
       confirm: "Delete everything", danger: true, check: "Also delete my uploaded documents" });

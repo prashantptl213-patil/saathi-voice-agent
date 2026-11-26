@@ -90,15 +90,23 @@ function renderNotes() {
   const list = q ? all.filter((x) => x.text.toLowerCase().includes(q)) : all;
   $("noteCount").textContent = all.length ? String(all.length) : "";
   renderList($("noteList"), list, (x) => {
-    const li = h("li", { class: "item", dataset: { id: x.id } });
+    const li = h("li", { class: x.pinned ? "item pinned" : "item", dataset: { id: x.id } });
     li.append(h("div", { class: "item-main" }, h("p", { class: "item-text", text: x.text }),
-      h("small", { text: fmtDay(x.created_at) })),
+      h("small", { text: (x.pinned ? "📌 Pinned · " : "") + fmtDay(x.created_at) })),
     itemActions(
+      iconBtn(x.pinned ? "unpin" : "pin", x.pinned ? "Unpin note" : "Pin note", () => togglePin(x), { class: "icon-btn" }),
       iconBtn("copy", "Copy note", () => copyText(x.text, "Note copied"), { class: "icon-btn" }),
       iconBtn("edit", "Edit note", () => editNote(li, x), { class: "icon-btn" }),
       iconBtn("trash", "Delete note", () => deleteNote(x), { class: "icon-btn" })));
     return li;
   }, q ? "No notes match your search." : "No notes yet. Write one above, or say “note karo…”.");
+}
+
+async function togglePin(x) {
+  try {
+    await api.pinNote(x.id, !x.pinned);
+    refreshPersonal();   // pinned notes move to the top
+  } catch (err) { toast(err.message, { type: "error" }); }
 }
 
 function editNote(li, x) {
