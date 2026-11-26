@@ -181,9 +181,9 @@ class MainActivity : Activity() {
 
     private fun offlinePage(why: CharSequence) = """
         <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>body{font-family:sans-serif;padding:32px;color:#333;background:#fbf8f4}
+        <style>body{font-family:sans-serif;padding:32px;color:#333;background:#f8f7f4}
         button{display:block;width:100%;margin-top:12px;padding:14px;border-radius:12px;border:0;font-size:16px}
-        .p{background:#ea6a1f;color:#fff}</style></head><body>
+        .p{background:#0f766e;color:#fff}</style></head><body>
         <h2>${getString(R.string.offline_title)}</h2>
         <p>${getString(R.string.offline_body, server)}</p>
         <p style="color:#888;font-size:13px">$why</p>

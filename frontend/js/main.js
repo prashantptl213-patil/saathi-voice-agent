@@ -796,6 +796,35 @@ async function syncOffline() {
 window.addEventListener("saathi-queued", () => toast("You're offline. Saved on this device; it will sync when you're back online.", { type: "info", timeout: 5000 }));
 window.addEventListener("online", syncOffline);
 
+// ====================================================================== header "Hey Saathi" switch + quick chips
+function syncWakeToggle() {
+  const on = !!prefs.wake_word;
+  $("wakeToggle").setAttribute("aria-checked", String(on));
+  $("wakeToggle").classList.toggle("on", on);
+}
+
+function bindTopBarAndChips() {
+  syncWakeToggle();
+  $("wakeToggle").addEventListener("click", () => {
+    savePrefs({ wake_word: !prefs.wake_word });
+    drawer.syncSettingsForm();
+    emit("settings-changed", "wake_word");
+    // (with the mic off, the settings-changed handler already says "turn on the mic")
+    if (!prefs.wake_word || app.listening) {
+      toast(prefs.wake_word ? `Wake word on: say “Hey ${wake.assistantName()}” to talk` : "Wake word off: Saathi answers whatever you say",
+        { type: "info", timeout: 2500 });
+    }
+  });
+  $("quickChips").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.open) drawer.open(b.dataset.open);
+    else sendText(b.dataset.say);
+  });
+  // the chips step aside while you type
+  input.addEventListener("input", () => $("quickChips").classList.toggle("away", !!input.value.trim()));
+}
+
 // ====================================================================== wiring
 function wire() {
   // suggestions
@@ -972,6 +1001,7 @@ function wire() {
     if (key === "mute") setMute(prefs.mute);
     if (key === "lang_mode") $("langMode").value = prefs.lang_mode;
     if (key === "wake_word") {
+      syncWakeToggle();
       wake.sleep();
       if (["listening", "waiting"].includes(app.ui)) setUi(restState());
       if (prefs.wake_word && !app.listening && prefs.mic_mode !== "ptt") toast("Turn on the mic, then say “Hey " + wake.assistantName() + "”", { type: "info" });
@@ -992,6 +1022,7 @@ function boot() {
   if (prefs.sidebar_collapsed && !window.matchMedia("(max-width: 767px)").matches) $("app").classList.add("sb-collapsed");
   wire();
   drawer.init();
+  bindTopBarAndChips();
   sidebar.init();
   chat.initScroll(loadOlder);
   setMute(prefs.mute);

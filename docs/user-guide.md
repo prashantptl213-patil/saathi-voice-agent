@@ -6,9 +6,9 @@
   Yesterday / Last 7 days / Older. Each chat's **⋯** menu has *Rename*, *Pin*, *Export as Markdown* and *Delete*.
   A deleted chat can be brought back with **Undo** for a few seconds. On phones the sidebar slides over the page.
 - **Header**: the chat's title (double-click to rename) and its **⋯** menu (*New chat*, *Rename*, *Pin*, *Export*,
-  *Delete*, *Keyboard shortcuts*), connection status, Gemini model, language (Auto / English / हिंदी-Hinglish;
-  on phones it's in Settings), voice mode, theme, and the panel button. Model loading and reconnect messages show
-  in a slim bar under the header.
+  *Delete*, *Keyboard shortcuts*), connection status and Gemini model, then the **Hey Saathi** switch (wake word
+  on/off), voice mode and the panel button. Language and theme are in Settings. Model loading and reconnect
+  messages show in a slim bar under the header.
 - **Messages**: your messages are on the right, Saathi's on the left. On a computer, hover over a message to see
   its actions; on a phone, tap the message.
   - **Your messages**: *Copy*, *Edit* (change it and press *Save & send*: the replies after it are replaced) and
@@ -28,13 +28,15 @@
   - **Enter** sends, and **Shift+Enter** adds a new line.
   - 📎 adds a file to your documents.
   - The send button turns into **Stop** while Saathi is answering.
+- **Quick chips** above the message box: *Brief me*, *5 min timer*, *Shopping list*, *Weather*, *Notes*. They step
+  aside while you type.
 - **Panel**:
-  - *Documents* (upload or delete)
-  - *Notes & Reminders*: write a note or set a reminder (text + date and time), search notes, and copy, edit or
-    delete each one (deletes can be undone for a few seconds)
-  - *Settings*: voices with preview, speed, language, microphone sensitivity, silence timeout, barge-in, echo guard,
-    speech engine, Gemini model, theme, and clear all data
-  - *Latency* (per-turn timings)
+  - *Timers*: running timers with one-tap 1/5/10/15/30 min starts, and your reminders (text, date and time, repeat)
+  - *Lists & Notes*: your lists, then notes (search, pin, copy, edit, delete; deletes can be undone for a few seconds)
+  - *Docs*: upload or delete documents
+  - *Settings*: personality and memory, notifications, voices with preview, speed, language, microphone sensitivity,
+    silence timeout, barge-in, echo guard, speech engine, Gemini model, theme, reset or clear data, and *Latency*
+    (per-turn timings with p50/p95)
 
 **Keyboard shortcuts** (press <kbd>?</kbd>): <kbd>Enter</kbd> send, <kbd>Shift</kbd>+<kbd>Enter</kbd> new line,
 <kbd>Esc</kbd> stop or close, <kbd>Ctrl</kbd>+<kbd>K</kbd> search chats, <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>N</kbd> new chat,

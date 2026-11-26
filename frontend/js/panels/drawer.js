@@ -6,15 +6,20 @@ import { addTurn, renderLatency } from "./latency.js";
 import { bindLists, refreshLists } from "./lists.js";
 import { bindNotes, refreshPersonal } from "./notes.js";
 import { bindSettings, fillSettings, loadModels, refreshMemories, refreshPush, syncSettingsForm } from "./settings.js";
+import { bindTimers, renderTimers } from "./timers.js";
 
 export { fillSettings, loadModels, refreshDocs, refreshLists, refreshMemories, refreshPersonal, syncSettingsForm, upload };
 
-const TITLES = { docs: "Documents", personal: "Notes & Reminders", lists: "Lists", settings: "Settings", latency: "Latency" };
+const TITLES = { timers: "Timers", personal: "Lists & Notes", docs: "Docs", settings: "Settings" };
 const ON_OPEN = {
-  docs: refreshDocs, personal: refreshPersonal, lists: refreshLists, latency: renderLatency,
-  settings: () => { refreshMemories(); refreshPush(); },
+  timers: () => { renderTimers(); refreshPersonal(); },          // reminders live under Timers
+  personal: () => { refreshLists(); refreshPersonal(); },
+  docs: refreshDocs,
+  settings: () => { refreshMemories(); refreshPush(); renderLatency(); },
 };
-let current = "docs";
+// older names (voice actions, cards) for the regrouped tabs
+const ALIAS = { lists: "personal", notes: "personal", reminders: "timers", documents: "docs", latency: "settings" };
+let current = "timers";
 
 export function open(tab = current) {
   $("drawer").hidden = false;
@@ -47,7 +52,8 @@ export function close() {
 
 export const isOpen = () => !$("drawer").hidden;
 
-export function select(tab) {
+export function select(name) {
+  const tab = ALIAS[name] || name;
   current = tab;
   document.querySelectorAll(".tab").forEach((t) => {
     const on = t.dataset.tab === tab;
@@ -57,11 +63,12 @@ export function select(tab) {
   });
   $("drawerTitle").textContent = TITLES[tab];
   ON_OPEN[tab]?.();
+  if (name === "latency") { $("latDetails").open = true; $("latDetails").scrollIntoView({ block: "start" }); }
 }
 
 export function recordLatency(entry) {
   addTurn(entry);
-  if (isOpen() && current === "latency") renderLatency();
+  if (isOpen() && current === "settings" && $("latDetails").open) renderLatency();
 }
 
 export function init() {
@@ -77,6 +84,7 @@ export function init() {
   });
   $("drawerClose").addEventListener("click", close);
   $("drawer").addEventListener("keydown", trapFocus);
+  bindTimers();
   bindDocs();
   bindNotes();
   bindLists();

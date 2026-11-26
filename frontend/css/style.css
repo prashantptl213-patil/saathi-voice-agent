@@ -950,3 +950,137 @@ input[type=range], .check input { accent-color: var(--accent); }
 /* pinned notes stay on top with a light tint */
 .item.pinned { background: var(--accent-soft); border-radius: 12px; }
 .lat-summary th[scope="row"] { text-align: left; font-weight: 500; }
+
+/* =====================================================================================================
+   Visual theme "Calm": warm alabaster canvas, white cards, soft borders, charcoal text, one teal accent.
+   Last in the file, so it sets the look over everything above. No gradients, no glows, quiet shadows.
+   ===================================================================================================== */
+:root, :root[data-theme="light"] {
+  --bg: #F8F7F4; --bg-soft: #F2F0EB; --surface: #FFFFFF; --surface-2: #F4F2EE; --surface-3: #ECE8E1;
+  --line: #EAE6DF; --line-strong: #DCD6CC;
+  --text: #1E242B; --text-2: #3A434D; --muted: #5F6B7A;
+  --accent: #0F766E; --accent-ink: #0B5E58; --accent-soft: #E7F2F0; --on-accent: #FFFFFF;
+  --brand: #0F766E; --brand-deep: #0B5E58;
+  --user-bubble: #E7F2F0; --user-ink: #1E242B;
+  --teal: #0F766E; --violet: #6B5FA8; --amber: #A16207;
+  --glow-a: transparent; --glow-b: transparent;
+  --shadow: 0 1px 2px rgba(30, 36, 43, .04);
+  --shadow-lg: 0 8px 28px rgba(30, 36, 43, .08);
+  --shadow-brand: none;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px #0F766E;
+  --ring: rgba(15, 118, 110, .16);
+  --scrim: rgba(30, 36, 43, .30);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111417; --bg-soft: #15191D; --surface: #1A1F24; --surface-2: #20262C; --surface-3: #2A3138;
+    --line: #2A3138; --line-strong: #36404A;
+    --text: #E8ECEF; --text-2: #C5CDD4; --muted: #93A0AE;
+    --accent: #34B3A6; --accent-ink: #79D3C9; --accent-soft: #152E2B; --on-accent: #0B1A18;
+    --brand: #34B3A6; --brand-deep: #2A9489; --user-bubble: #173230; --user-ink: #E8ECEF; --teal: #34B3A6;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3); --shadow-lg: 0 10px 30px rgba(0, 0, 0, .45);
+    --focus: 0 0 0 2px var(--bg), 0 0 0 4px #34B3A6; --ring: rgba(52, 179, 166, .22); --scrim: rgba(0, 0, 0, .55);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111417; --bg-soft: #15191D; --surface: #1A1F24; --surface-2: #20262C; --surface-3: #2A3138;
+  --line: #2A3138; --line-strong: #36404A;
+  --text: #E8ECEF; --text-2: #C5CDD4; --muted: #93A0AE;
+  --accent: #34B3A6; --accent-ink: #79D3C9; --accent-soft: #152E2B; --on-accent: #0B1A18;
+  --brand: #34B3A6; --brand-deep: #2A9489; --user-bubble: #173230; --user-ink: #E8ECEF; --teal: #34B3A6;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .3); --shadow-lg: 0 10px 30px rgba(0, 0, 0, .45);
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px #34B3A6; --ring: rgba(52, 179, 166, .22); --scrim: rgba(0, 0, 0, .55);
+}
+
+/* ---- canvas, header, sidebar ---- */
+.main { background: var(--bg); }
+.header { background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--line); }
+.sidebar { background: var(--bg-soft); }
+.conv.active { background: var(--surface); box-shadow: none; outline: 1px solid var(--line); }
+.conv.active::before { background: var(--accent); }
+.conv:hover { background: color-mix(in srgb, var(--surface) 70%, transparent); }
+.brand img, .avatar { box-shadow: none; }
+.select, .sb-search input { background: var(--surface); }
+
+/* ---- buttons ---- */
+.btn.primary { background: var(--accent); color: var(--on-accent); box-shadow: none; filter: none; }
+.btn.primary:hover { background: var(--accent-ink); filter: none; }
+.icon-btn:hover { background: var(--surface-2); color: var(--text); }
+
+/* ---- empty state: a quiet hero ---- */
+.hero-mark::before { display: none; }
+.hero-mark img { box-shadow: var(--shadow); border-radius: 22px; }
+.empty h2 { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--text);
+  font-weight: 650; letter-spacing: -.02em; }
+.suggest .sg { box-shadow: none; }
+.suggest .sg:hover { transform: none; box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.suggest .sg .sg-ico { background: var(--surface-2); }
+
+/* ---- conversation ---- */
+.msg.user .bubble { box-shadow: none; border: 1px solid color-mix(in srgb, var(--accent) 14%, transparent); }
+.msg.user .bubble ::selection { background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.md pre, .chip, .card { box-shadow: none; }
+.card { border-color: var(--line); }
+.new-msgs { background: var(--accent); color: var(--on-accent); box-shadow: var(--shadow); }
+.cursor { background: var(--accent); }
+
+/* ---- composer: white card, teal focus, a gently breathing voice button ---- */
+.composer { box-shadow: var(--shadow); border-color: var(--line); }
+.composer:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: 0 0 0 3px var(--ring); }
+.send { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.send:not(:disabled):hover { background: var(--accent-ink); filter: none; transform: none; }
+.send.stop { background: #B42318; box-shadow: none; }
+.mic { background: var(--accent-soft); --c: var(--accent-ink); }
+.mic[data-state="idle"]::before { border-color: color-mix(in srgb, var(--accent) 22%, transparent); animation: breathe 4.5s ease-in-out infinite; }
+.mic[data-state="idle"]:hover { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); color: var(--accent-ink); }
+.mic[data-state="speaking"] { background: var(--accent); --c: var(--on-accent); }
+.mode-toggle button[aria-checked="true"] { box-shadow: none; outline: 1px solid var(--line); }
+
+/* quick chips above the message box */
+.quick-chips { max-width: var(--content-w); margin: 0 auto 8px; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  padding: 1px; max-height: 40px; transition: opacity .2s, max-height .2s, margin .2s; }
+.quick-chips::-webkit-scrollbar { display: none; }
+.quick-chips button { flex: none; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--text-2); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; transition: border-color .15s, color .15s; }
+.quick-chips button:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent-ink); }
+.quick-chips.away { opacity: 0; max-height: 0; margin-bottom: 0; pointer-events: none; overflow: hidden; }
+
+/* ---- the "Hey Saathi" switch in the top bar ---- */
+.wake-toggle { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 8px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: 13px; font-weight: 550;
+  cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.wt-track { position: relative; width: 28px; height: 16px; border-radius: 999px; background: var(--surface-3); transition: background .2s; }
+.wt-knob { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .2); transition: transform .2s var(--ease); }
+.wake-toggle.on { color: var(--accent-ink); background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.wake-toggle.on .wt-track { background: var(--accent); }
+.wake-toggle.on .wt-knob { transform: translateX(12px); }
+@media (max-width: 480px) {
+  .wake-toggle { padding: 0 8px; }
+  .wt-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+
+/* ---- drawer: a slide-over with flat cards ---- */
+.drawer { background: var(--bg); border-left: 1px solid var(--line); }
+.tabs { background: var(--surface-2); }
+.tab[aria-selected="true"] { box-shadow: none; outline: 1px solid var(--line); color: var(--accent-ink); }
+.card-sec { box-shadow: none; border: 1px solid var(--line); background: var(--surface); }
+.panel h3 { color: var(--text); font-size: 13px; letter-spacing: .02em; }
+.quick-timers { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 10px; }
+.timer-item .t-left { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.timer-chip { box-shadow: var(--shadow); }
+#latDetails summary { cursor: pointer; }
+#latDetails summary h3 { display: inline; margin: 0; }
+
+/* ---- toasts, banner, voice mode ---- */
+.toast { box-shadow: var(--shadow-lg); }
+.banner .bar i { background: var(--accent); }
+.voice-overlay { background: color-mix(in srgb, var(--bg) 96%, transparent); }
+.orb[data-state="speaking"] { --c1: #9ADBD3; --c2: #0F766E; }
+.orb[data-state="listening"] { --c1: #BFE6E1; --c2: #14958A; }
+.vo-buttons button.primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+
+@media (prefers-reduced-motion: reduce) { .mic[data-state="idle"]::before { animation: none; } }
+.brief-card { background: var(--surface); }
+.timer-item .item-main { display: flex; flex-direction: column; gap: 2px; }

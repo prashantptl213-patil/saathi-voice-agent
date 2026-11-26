@@ -36,7 +36,7 @@ def test_manifest_fields_and_icons(client):
     m = r.json()
     assert m["id"] == "/" and m["scope"] == "/" and m["start_url"].startswith("/")
     assert m["display"] == "standalone" and m["short_name"] == "Saathi" and m["lang"] == "en-IN"
-    assert m["theme_color"] == m["background_color"] == "#0f1115"
+    assert m["theme_color"] == m["background_color"] == "#F8F7F4"
     by_purpose = {}
     for icon in m["icons"]:
         assert (STATIC / icon["src"].removeprefix("/static/")).exists(), icon["src"]
@@ -94,3 +94,9 @@ def test_every_local_url_in_index_html_exists():
     for url in re.findall(r'(?:src|href)="(/static/[^"]+)"', html):
         assert (STATIC / url.removeprefix("/static/")).exists(), url
     assert "/frontend/" not in html   # files are served under /static/
+
+
+def test_logo_svg_is_valid_xml():
+    import xml.dom.minidom
+
+    xml.dom.minidom.parse(str(STATIC / "icons" / "logo.svg"))   # a "--" inside a comment breaks the image

@@ -20,9 +20,9 @@ from PIL import Image, ImageDraw
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "frontend" / "icons"
 
-BG = (15, 17, 21)          # --bg (dark theme)
-ACCENT = (240, 149, 79)    # --accent (dark theme)
-INK = (29, 15, 4)          # --on-accent
+BG = (15, 118, 110)        # teal tile (--accent, "Calm" theme)
+ACCENT = (248, 247, 244)   # alabaster bubble (--bg)
+INK = (15, 118, 110)       # sound bars, same teal
 SIZES = [48, 72, 96, 128, 192, 256, 384, 512]
 
 # Geometry on a 512 x 512 grid (shared by the SVG and the Pillow drawing).
@@ -40,7 +40,7 @@ def svg() -> str:
     x0, y0, x1, y1 = BUBBLE
     tail = " ".join(f"{x},{y}" for x, y in TAIL)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Saathi">
-  <!-- Saathi logo: a speech bubble holding a sound wave. Replace this file and run scripts/setup/make_icons.py --source -->
+  <!-- Saathi logo: a speech bubble holding a sound wave. To change it, run scripts/setup/make_icons.py (see its source option). -->
   <rect width="512" height="512" rx="112" fill="rgb{BG}"/>
   <g fill="rgb{ACCENT}">
     <rect x="{x0}" y="{y0}" width="{x1 - x0}" height="{y1 - y0}" rx="{BUBBLE_R}"/>

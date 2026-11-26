@@ -7,6 +7,10 @@ import { toast } from "../core/toast.js";
 const KEY = "saathi.timers";
 let timers = load();
 let tick = null;
+const listeners = new Set();   // e.g. the Timers tab in the drawer
+
+/** Call `fn` whenever timers start, stop or ring. Returns an unsubscribe function. */
+export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
 
 function load() {
   try { return JSON.parse(localStorage.getItem(KEY) || "[]").filter((t) => t.end > Date.now() - 60000); } catch { return []; }
@@ -69,6 +73,7 @@ function render() {
     return chip;
   }));
   box.hidden = !timers.length;
+  listeners.forEach((fn) => fn(timers.slice()));
   clearInterval(tick);
   if (timers.length) { update(); tick = setInterval(update, 250); }
 }

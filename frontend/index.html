@@ -6,8 +6,8 @@
   <title>Saathi</title>
   <meta name="description" content="Saathi: a voice assistant for English, Hindi and Hinglish." />
   <meta name="color-scheme" content="light dark" />
-  <meta name="theme-color" content="#0e0c13" media="(prefers-color-scheme: dark)" />
-  <meta name="theme-color" content="#fbf8f4" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#111417" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Saathi" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -57,15 +57,20 @@
           <button class="icon-btn more" id="chatMenuBtn" type="button" aria-label="Chat options" title="Chat options" aria-haspopup="menu" aria-expanded="false"><svg class="i"><use href="#i-more"/></svg></button>
         </div>
         <div class="spacer"></div>
+        <!-- kept for the code that drives them; language and theme live in Settings now -->
         <label class="sr-only" for="langMode">Language</label>
-        <select class="select lang" id="langMode" title="Speech language">
+        <select class="select lang" id="langMode" title="Speech language" hidden>
           <option value="auto">Auto</option>
           <option value="en">English</option>
           <option value="hi">हिंदी / Hinglish</option>
         </select>
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode" title="Theme" hidden><svg class="i"><use href="#i-moon"/></svg></button>
+        <button class="wake-toggle" id="wakeToggle" type="button" role="switch" aria-checked="false"
+                title="When on, Saathi only answers after “Hey Saathi”">
+          <span class="wt-track" aria-hidden="true"><span class="wt-knob"></span></span><span class="wt-label">Hey Saathi</span>
+        </button>
         <button class="icon-btn" id="voiceModeBtn" type="button" aria-label="Open voice mode" title="Voice mode"><svg class="i"><use href="#i-wave"/></svg></button>
-        <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode" title="Theme"><svg class="i"><use href="#i-moon"/></svg></button>
-        <button class="icon-btn" id="drawerBtn" type="button" aria-label="Open panel: documents, notes, settings, latency" aria-expanded="false" title="Panel"><svg class="i"><use href="#i-panel"/></svg></button>
+        <button class="icon-btn" id="drawerBtn" type="button" aria-label="Open panel: timers, lists and notes, docs, settings" aria-expanded="false" title="Panel"><svg class="i"><use href="#i-panel"/></svg></button>
       </header>
       <div class="banner" id="banner" role="status" hidden></div>
 
@@ -96,6 +101,13 @@
           <button class="btn small" id="translateExit" type="button">Exit</button>
         </div>
         <div class="caption" id="caption" aria-live="polite"></div>
+        <div class="quick-chips" id="quickChips" role="group" aria-label="Quick actions">
+          <button type="button" data-say="Good morning, brief me">☀️ Brief me</button>
+          <button type="button" data-say="5 minute ka timer lagao">⏱ 5 min timer</button>
+          <button type="button" data-say="What's on my shopping list?">🛒 Shopping list</button>
+          <button type="button" data-say="What's the weather today?">🌤 Weather</button>
+          <button type="button" data-open="personal">📝 Notes</button>
+        </div>
         <form class="composer" id="composer" autocomplete="off">
           <button class="icon-btn" id="attachBtn" type="button" aria-label="Attach file to your documents" title="Add to documents"><svg class="i"><use href="#i-clip"/></svg></button>
           <input type="file" id="attachInput" multiple accept=".pdf,.docx,.txt,.md,.csv,.json" hidden />
@@ -122,23 +134,25 @@
         <button class="icon-btn" id="drawerClose" type="button" aria-label="Close panel"><svg class="i"><use href="#i-x"/></svg></button>
       </div>
       <div class="tabs" role="tablist" aria-label="Panel sections">
-        <button class="tab" role="tab" id="tab-docs" aria-controls="panel-docs" aria-selected="true" data-tab="docs">Documents</button>
-        <button class="tab" role="tab" id="tab-personal" aria-controls="panel-personal" aria-selected="false" data-tab="personal">Notes &amp; Reminders</button>
-        <button class="tab" role="tab" id="tab-lists" aria-controls="panel-lists" aria-selected="false" data-tab="lists">Lists</button>
+        <button class="tab" role="tab" id="tab-timers" aria-controls="panel-timers" aria-selected="true" data-tab="timers">Timers</button>
+        <button class="tab" role="tab" id="tab-personal" aria-controls="panel-personal" aria-selected="false" data-tab="personal">Lists &amp; Notes</button>
+        <button class="tab" role="tab" id="tab-docs" aria-controls="panel-docs" aria-selected="false" data-tab="docs">Docs</button>
         <button class="tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" data-tab="settings">Settings</button>
-        <button class="tab" role="tab" id="tab-latency" aria-controls="panel-latency" aria-selected="false" data-tab="latency">Latency</button>
       </div>
 
-      <div class="panel" role="tabpanel" id="panel-docs" aria-labelledby="tab-docs">
-        <label class="drop" id="drop" tabindex="0">
-          <input type="file" id="fileInput" multiple accept=".pdf,.docx,.txt,.md,.csv,.json" hidden />
-          <strong id="dropTitle">Drop files or click to upload</strong>
-          <span>PDF, DOCX, TXT, MD, CSV, JSON — indexed locally for “search my documents”</span>
-        </label>
-        <ul class="list" id="docList"></ul>
-      </div>
-
-      <div class="panel" role="tabpanel" id="panel-personal" aria-labelledby="tab-personal" hidden>
+      <div class="panel" role="tabpanel" id="panel-timers" aria-labelledby="tab-timers">
+        <section class="card-sec" aria-labelledby="timerHead">
+          <div class="sec-head"><h3 id="timerHead">Timers <span class="count" id="timerCount"></span></h3></div>
+          <div class="quick-timers" role="group" aria-label="Start a timer">
+            <button class="btn small" type="button" data-min="1">1 min</button>
+            <button class="btn small" type="button" data-min="5">5 min</button>
+            <button class="btn small" type="button" data-min="10">10 min</button>
+            <button class="btn small" type="button" data-min="15">15 min</button>
+            <button class="btn small" type="button" data-min="30">30 min</button>
+          </div>
+          <ul class="list" id="timerList"></ul>
+          <p class="hint">Or say “5 minute ka timer lagao”. Timers keep running if you reload the page.</p>
+        </section>
         <section class="card-sec" aria-labelledby="remHead">
           <div class="sec-head"><h3 id="remHead">Reminders <span class="count" id="reminderCount"></span></h3></div>
           <form class="add-form" id="reminderForm" autocomplete="off">
@@ -158,6 +172,19 @@
           <ul class="list" id="reminderList"></ul>
           <p class="hint" id="reminderHint">Reminders ring in Saathi while it's open. To get them when it's closed, turn on notifications in Settings.</p>
         </section>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-personal" aria-labelledby="tab-personal" hidden>
+        <section class="card-sec" aria-labelledby="listHead">
+          <div class="sec-head"><h3 id="listHead">Lists</h3></div>
+          <form class="add-form inline-form" id="listForm" autocomplete="off">
+            <label class="sr-only" for="listName">New list</label>
+            <input id="listName" type="text" maxlength="40" placeholder="New list, e.g. Groceries or Packing" />
+            <button class="btn primary small" type="submit"><svg class="i"><use href="#i-plus"/></svg>Create</button>
+          </form>
+          <div id="listsBox"></div>
+          <p class="hint">You can also say “add bread and eggs to my shopping list” or “what's on my to-do list?”.</p>
+        </section>
         <section class="card-sec" aria-labelledby="noteHead">
           <div class="sec-head"><h3 id="noteHead">Notes <span class="count" id="noteCount"></span></h3></div>
           <form class="add-form" id="noteForm" autocomplete="off">
@@ -172,14 +199,13 @@
         </section>
       </div>
 
-      <div class="panel" role="tabpanel" id="panel-lists" aria-labelledby="tab-lists" hidden>
-        <form class="add-form inline-form" id="listForm" autocomplete="off">
-          <label class="sr-only" for="listName">New list</label>
-          <input id="listName" type="text" maxlength="40" placeholder="New list, e.g. Groceries or Packing" />
-          <button class="btn primary small" type="submit"><svg class="i"><use href="#i-plus"/></svg>Create</button>
-        </form>
-        <div id="listsBox"></div>
-        <p class="hint">You can also say “add bread and eggs to my shopping list” or “what's on my to-do list?”.</p>
+      <div class="panel" role="tabpanel" id="panel-docs" aria-labelledby="tab-docs" hidden>
+        <label class="drop" id="drop" tabindex="0">
+          <input type="file" id="fileInput" multiple accept=".pdf,.docx,.txt,.md,.csv,.json" hidden />
+          <strong id="dropTitle">Drop files or click to upload</strong>
+          <span>PDF, DOCX, TXT, MD, CSV, JSON — indexed locally for “search my documents”</span>
+        </label>
+        <ul class="list" id="docList"></ul>
       </div>
 
       <div class="panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
@@ -249,12 +275,14 @@
         </div>
         <p class="hint" id="healthInfo"></p>
         </section>
-      </div>
-
-      <div class="panel" role="tabpanel" id="panel-latency" aria-labelledby="tab-latency" hidden>
-        <p class="hint">Per turn, ms. <b>e2e</b> = you stop speaking → first audio (includes the VAD silence wait).</p>
-        <div class="legend" id="latLegend"></div>
-        <div id="latList"><p class="hint">No turns yet.</p></div>
+        <section class="card-sec">
+          <details id="latDetails">
+            <summary><h3>Latency</h3></summary>
+            <p class="hint">Per turn, ms. <b>e2e</b> = you stop speaking → first audio (includes the VAD silence wait).</p>
+            <div class="legend" id="latLegend"></div>
+            <div id="latList"><p class="hint">No turns yet.</p></div>
+          </details>
+        </section>
       </div>
     </aside>
   </div>
