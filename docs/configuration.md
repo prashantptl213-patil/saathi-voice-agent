@@ -52,6 +52,7 @@ does for you. Every option has a safe default; only `GEMINI_API_KEY` is required
 | `EMBED_MODEL` / `DOCS_DIR` | `intfloat/multilingual-e5-small` / `data/docs` | Document search |
 | `RERANKER` / `RERANKER_MODEL` | `0` / `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Optional reranker (about 470 MB download) |
 | `CRICAPI_KEY` | empty | Optional free cricket API key; otherwise web search is used |
+| `CURRENTS_API_KEY` | empty | Optional free key from currentsapi.services for news; otherwise web search is used |
 | `CACHE_WEATHER_S` / `CACHE_CRICKET_S` / `CACHE_SEARCH_S` | `600` / `30` / `300` | Tool result cache times (seconds) |
 
 ## Voice actions (optional)

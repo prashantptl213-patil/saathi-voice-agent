@@ -139,6 +139,7 @@ class Settings:
 
     # --- tools ---
     cricapi_key: str = field(default_factory=lambda: _env("CRICAPI_KEY"))
+    currents_api_key: str = field(default_factory=lambda: _env("CURRENTS_API_KEY"))
     db_path: Path = field(default_factory=lambda: ROOT / _env("DB_PATH", "data/assistant.db"))
     cache_weather_s: int = field(default_factory=lambda: _int("CACHE_WEATHER_S", 600))
     cache_cricket_s: int = field(default_factory=lambda: _int("CACHE_CRICKET_S", 30))

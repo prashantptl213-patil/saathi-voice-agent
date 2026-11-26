@@ -1,4 +1,4 @@
-"""All tools the voice agent can call. Every tool is free and needs no paid key."""
+"""All tools the voice agent can call. Every tool is free; optional free keys (CricAPI, Currents) improve some."""
 from __future__ import annotations
 
 import asyncio
@@ -158,6 +158,13 @@ def _search_sync(query: str, max_results: int, news: bool) -> list[dict]:
 )
 async def web_search(query: str, news: bool = False, max_results: int = 5) -> dict:
     max_results = max(1, min(int(max_results or 5), 8))
+    if news and settings.currents_api_key:
+        try:
+            results = await _currents_news(query, max_results)
+            if results:
+                return {"query": query, "source": "Currents API", "results": results}
+        except Exception:  # noqa: BLE001
+            pass  # fall back to DuckDuckGo
     try:
         results = await asyncio.to_thread(_search_sync, query, max_results, bool(news))
     except Exception as e:  # noqa: BLE001
@@ -168,6 +175,29 @@ async def web_search(query: str, news: bool = False, max_results: int = 5) -> di
     for r in results:
         r["site"] = _site(r.get("url") or "")
     return {"query": query, "results": results}
+
+
+# Currents API (free key, 600 calls/day). The key goes in a header so it never shows up in URLs or logs.
+CURRENTS = "https://api.currentsapi.services/v1"
+_HEADLINE_WORDS = re.compile(r"\b(latest|today'?s?|top|news|headlines?|khabar|khabren|aaj ki)\b", re.I)
+
+
+async def _currents_news(query: str, max_results: int) -> list[dict]:
+    keywords = re.sub(r"\s+", " ", _HEADLINE_WORDS.sub(" ", query or "")).strip()
+    params = {"language": "en"}
+    if keywords:
+        url = f"{CURRENTS}/search"
+        params["keywords"] = keywords
+    else:  # "latest news" with no topic -> Indian headlines
+        url = f"{CURRENTS}/latest-news"
+        params["country"] = "IN"
+    async with httpx.AsyncClient(timeout=HTTP_TIMEOUT, headers={**UA, "Authorization": settings.currents_api_key}) as client:
+        r = await client.get(url, params=params)
+        r.raise_for_status()
+        rows = r.json().get("news") or []
+    return [{"title": n.get("title"), "snippet": (n.get("description") or "")[:300], "url": n.get("url"),
+             "source": _site(n.get("url") or ""), "date": (n.get("published") or "")[:16], "site": _site(n.get("url") or "")}
+            for n in rows[:max_results]]
 
 
 def _site(url: str) -> str:
