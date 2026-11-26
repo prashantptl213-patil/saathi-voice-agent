@@ -10,6 +10,7 @@ export const DEFAULTS = {
   vad_pos: 0.5,               // positiveSpeechThreshold
   vad_silence_ms: 500,        // redemptionMs: silence that ends a turn
   vad_min_ms: 250,            // minSpeechMs: ignore shorter blips
+  vad_adaptive: true,         // raise the threshold in a noisy room (voice/mic.js)
   barge_in: true,
   echo_guard: true,
   stt_engine: "",             // "" = server default

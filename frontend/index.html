@@ -228,7 +228,9 @@
           <select id="langModeSetting"><option value="auto">Auto (English ⇄ Hindi/Hinglish)</option><option value="en">English</option><option value="hi">Hindi / Hinglish</option></select></label>
         <label class="field"><span>VAD sensitivity <small id="vadPosVal"></small></span>
           <input type="range" id="vadPos" min="0.2" max="0.9" step="0.05" aria-describedby="vadHint" />
-          <small id="vadHint">Higher = needs louder/clearer speech (fewer false triggers)</small></label>
+          <small id="vadHint">Higher = needs louder/clearer speech (fewer false triggers)</small>
+          <small id="vadAuto" hidden></small></label>
+        <label class="check"><input type="checkbox" id="vadAdaptive" /> Raise it automatically in a noisy room</label>
         <label class="field"><span>Silence to end a turn <small id="vadSilenceVal"></small></span><input type="range" id="vadSilence" min="250" max="1500" step="50" /></label>
         <label class="field"><span>Ignore speech shorter than <small id="vadMinVal"></small></span><input type="range" id="vadMin" min="100" max="800" step="50" /></label>
         <label class="check"><input type="checkbox" id="bargeIn" /> Allow interrupting the assistant (barge-in)</label>

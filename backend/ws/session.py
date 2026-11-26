@@ -186,14 +186,20 @@ class Session:
                     spoken = await asyncio.wait_for(agent.to_devanagari(sentence), timeout=4)
                 except Exception:  # noqa: BLE001
                     pass
-            out = await asyncio.to_thread(tts.synth, spoken, self.voice_en, self.voice_hi, self.speed,
-                                          None, seq == 0)
+            out = None
+            if tts.ready:   # still loading (or failed): don't make the reply wait for it
+                out = await asyncio.to_thread(tts.synth, spoken, self.voice_en, self.voice_hi, self.speed,
+                                              None, seq == 0)
             tm.mark("first_tts_done")
-            if out and tid == self.turn:
+            if tid != self.turn:
+                continue
+            if out:
                 await self.send_audio(tid, seq, out, KIND_REPLY, sentence)
                 tm.mark("first_audio_sent")
                 st["audio_sent"] = True
                 seq += 1
+            else:   # no server voice: the browser reads it with its own voice
+                await self.send({"type": "speak_text", "turn": tid, "text": spoken, "lang": st["lang"]})
 
     async def _filler(self, tid: int, st: dict) -> None:
         if st["filler"] or st["spoke"] or self.mute or not settings.filler_audio or not tts.ready:

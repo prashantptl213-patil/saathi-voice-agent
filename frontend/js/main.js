@@ -15,6 +15,7 @@ import { toast } from "./core/toast.js";
 import { ask, closeMenu, menu } from "./core/ui.js";
 import * as voice from "./voice/voice.js";
 import * as wake from "./voice/wake.js";
+import * as fallbackVoice from "./voice/fallback.js";
 import * as translate from "./features/translate.js";
 import { applyTheme, isDark } from "./features/theme.js";
 import { hideBanner, showBanner, showLoad } from "./core/banner.js";
@@ -213,6 +214,11 @@ function onMessage(m) {
       break;
     case "speak":
       if (m.turn === app.activeTurn) pendingCaption[m.seq] = m.text;
+      break;
+    case "speak_text":   // the server has no voice right now: read it with the browser's own
+      if (m.turn !== app.activeTurn || prefs.mute) return;
+      fallbackVoice.speak(m.text, m.lang, { onStart: () => setUi("speaking"), onDone: () => player.onIdle && player.onIdle() });
+      caption(escapeHtml(m.text));
       break;
     case "command":   // instant voice control: "ruko", "repeat that", "louder", "dheere bolo"...
       if (!accept(m.turn, true)) return;
@@ -433,7 +439,8 @@ function setModelBadge(model) { $("modelBadge").textContent = model || ""; $("mo
 
 // ====================================================================== interrupt / stop
 function interrupt() {
-  player.stop();
+  player.stop(120);   // quick fade, no click
+  fallbackVoice.stop();
   const el = turnEl[app.activeTurn];
   if (el && !el.classList.contains("done")) { el.classList.add("interrupted"); chat.finishMeta(el, null, null, null, null); }
   if (app.generating || app.ui === "thinking" || app.ui === "transcribing") send({ type: "interrupt" });
@@ -447,20 +454,43 @@ function interrupt() {
 // ====================================================================== mic events
 function echoGuardActive() { return prefs.echo_guard && !app.headphones && player.playing; }
 
+// Speech while Saathi talks (or just after) has to last a moment before it counts, so a cough, a door or
+// Saathi's own echo doesn't cut the reply off. Frames are 32 ms.
+const BARGE = { guarded: { p: 0.85, frames: 6 }, plain: { p: 0.6, frames: 5 } };
+const ECHO_TAIL_MS = 600;   // the room still rings for a moment after playback stops
+
 on("speech-start", () => {
   ignoreSpeech = false;
   if (player.playing || app.generating) {
     if (!prefs.barge_in) { ignoreSpeech = true; return; }
-    if (echoGuardActive()) { pendingBarge = { n: 0 }; return; }  // confirm in vad-prob
-    interrupt();
+    pendingBarge = { n: 0, stop: true, ...(echoGuardActive() ? BARGE.guarded : BARGE.plain) };   // confirm in vad-prob
+    return;
+  }
+  if (prefs.echo_guard && !app.headphones && performance.now() - player.idleAt < ECHO_TAIL_MS) {
+    pendingBarge = { n: 0, stop: false, ...BARGE.guarded };   // probably the tail of our own voice
+    return;
   }
   if (!wake.asleep()) setUi("hearing");   // waiting for "Hey Saathi": background talk doesn't light up the UI
 });
 
 on("vad-prob", (p) => {
   if (!pendingBarge) return;
-  pendingBarge.n = p > 0.85 ? pendingBarge.n + 1 : Math.max(0, pendingBarge.n - 1);
-  if (pendingBarge.n >= 3) { pendingBarge = null; interrupt(); setUi("hearing"); }
+  pendingBarge.n = p > pendingBarge.p ? pendingBarge.n + 1 : Math.max(0, pendingBarge.n - 1);
+  if (pendingBarge.n < pendingBarge.frames) return;
+  const { stop } = pendingBarge;
+  pendingBarge = null;
+  if (stop) interrupt();
+  if (!wake.asleep()) setUi("hearing");
+});
+
+on("vad-adapt", (pos) => {
+  $("vadAuto").hidden = pos == null;
+  $("vadAuto").textContent = pos == null ? "" : `Noisy room: raised to ${pos.toFixed(2)} for now`;
+});
+
+on("mic-health", ({ level, text }) => {
+  toast(text, { type: level === "error" || level === "warn" ? "error" : "info", timeout: level === "ok" ? 2000 : 7000 });
+  if (level === "error" && app.listening) { mic.pauseHandsFree(); setUi("idle"); }
 });
 
 on("speech-end", ({ audio }) => {
@@ -922,7 +952,7 @@ function wire() {
   on("preview", ({ lang, voice: v }) => { player.ensure(); player.stop(); send({ type: "preview", lang, voice: v }); });
   const pushSettings = debounce(sendSettings, 150);
   on("settings-changed", (key) => {
-    if (["vad_pos", "vad_silence_ms", "vad_min_ms"].includes(key)) mic.updateVad();
+    if (["vad_pos", "vad_silence_ms", "vad_min_ms", "vad_adaptive"].includes(key)) mic.updateVad();
     if (key === "theme") applyTheme();
     if (key === "mute") setMute(prefs.mute);
     if (key === "lang_mode") $("langMode").value = prefs.lang_mode;

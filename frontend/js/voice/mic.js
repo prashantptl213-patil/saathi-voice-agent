@@ -1,25 +1,69 @@
 // Microphone: hands-free (Silero VAD v5 via @ricky0123/vad-web 0.0.29) and push-to-talk (AudioWorklet).
 // Emits on the bus: "speech-start", "speech-end" {audio: Float32Array 16 kHz}, "misfire", "level" (0..1),
-// "vad-prob" (0..1), "ptt-start", "ptt-end" {audio}.
+// "vad-prob" (0..1), "vad-adapt" (raised threshold or null), "mic-health" {level, text}, "ptt-start", "ptt-end" {audio}.
 import { emit, prefs, app } from "../core/state.js";
 
 // The server sets window.SAATHI_ASSETS: /static/vendor/... when scripts/setup/fetch_vendor.py has run, else the CDN.
 const ASSETS = window.SAATHI_ASSETS || {};
 const VAD_BASE = ASSETS.vad || "https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.29/dist/";
 const ORT_BASE = ASSETS.ort || "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/";
+const CONSTRAINTS = { audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } };
 
 let vad = null;
 let vadReady = null;
 
+// ---- adaptive threshold: in a noisy room Silero's speech probability idles higher, so raise the bar with it
+let speaking = false;
+let noise = 0;          // running average of the speech probability between utterances
+let autoPos = null;     // raised threshold, or null when the user's own setting is fine
+let lastAdapt = 0;
+
+const basePos = () => Number(prefs.vad_pos) || 0.5;
+export const effectiveThreshold = () => autoPos ?? basePos();
+
 function vadOptions() {
-  const pos = Number(prefs.vad_pos) || 0.5;
+  const pos = effectiveThreshold();
   return {
     positiveSpeechThreshold: pos,
     negativeSpeechThreshold: Math.max(0.05, pos - 0.15),
     redemptionMs: Number(prefs.vad_silence_ms) || 500,   // silence that ends the turn
     minSpeechMs: Number(prefs.vad_min_ms) || 250,        // shorter = misfire (ignored)
-    preSpeechPadMs: 300,
+    preSpeechPadMs: 300,                                 // keep the start of the first word
   };
+}
+
+function adapt(prob) {
+  if (speaking || prefs.vad_adaptive === false || typeof prob !== "number") return;
+  noise = noise * 0.97 + prob * 0.03;                    // ~1 s memory at 32 ms frames
+  const now = performance.now();
+  if (now - lastAdapt < 3000) return;
+  lastAdapt = now;
+  const want = Math.min(0.9, basePos() + Math.max(0, noise - 0.15) * 1.5);
+  const next = want - basePos() < 0.04 ? null : Math.round(want * 100) / 100;
+  if (next !== autoPos) {
+    autoPos = next;
+    updateVad();
+    emit("vad-adapt", autoPos);
+  }
+}
+
+// ---- mic health: muted by the system, unplugged, or a low-quality Bluetooth call profile
+function watchTrack(stream) {
+  const track = stream.getAudioTracks()[0];
+  if (!track) return;
+  const label = track.label || "";
+  if (/hands-?free|\bhfp\b/i.test(label)) {
+    emit("mic-health", { level: "info", text: `Using “${label}”. Bluetooth call mode sounds muffled; the built-in mic may work better.` });
+  }
+  track.onmute = () => emit("mic-health", { level: "warn", text: "The microphone was muted by the system or another app." });
+  track.onunmute = () => emit("mic-health", { level: "ok", text: "Microphone is back." });
+  track.onended = () => emit("mic-health", { level: "error", text: "The microphone was disconnected. Tap the mic to start again." });
+}
+
+async function openMic() {
+  const stream = await navigator.mediaDevices.getUserMedia(CONSTRAINTS);
+  watchTrack(stream);
+  return stream;
 }
 
 function rms(frame) {
@@ -36,12 +80,16 @@ export async function startHandsFree() {
       baseAssetPath: VAD_BASE,
       onnxWASMBasePath: ORT_BASE,
       startOnLoad: false,
+      getStream: openMic,
+      resumeStream: openMic,
       ...vadOptions(),
-      onSpeechStart: () => emit("speech-start"),
-      onSpeechEnd: (audio) => emit("speech-end", { audio }),
-      onVADMisfire: () => emit("misfire"),
+      onSpeechStart: () => { speaking = true; emit("speech-start"); },
+      onSpeechEnd: (audio) => { speaking = false; emit("speech-end", { audio }); },
+      onVADMisfire: () => { speaking = false; emit("misfire"); },
       onFrameProcessed: (probs, frame) => {
-        emit("vad-prob", probs && probs.isSpeech);
+        const p = probs && probs.isSpeech;
+        emit("vad-prob", p);
+        adapt(p);
         if (frame) emit("level", rms(frame));
       },
     }).then((v) => (vad = v));
@@ -59,6 +107,7 @@ export function pauseHandsFree() {
 }
 
 export function updateVad() {
+  if (prefs.vad_adaptive === false && autoPos !== null) { autoPos = null; emit("vad-adapt", null); }
   if (!vad) return;
   try { vad.setOptions(vadOptions()); } catch (e) { console.warn("VAD setOptions failed", e); }
 }
@@ -73,9 +122,7 @@ let ptt = null; // {ctx, stream, node, chunks, recording}
 
 async function ensurePtt() {
   if (ptt) return ptt;
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-  });
+  const stream = await openMic();
   const ctx = new AudioContext();
   const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
   await ctx.audioWorklet.addModule(url);

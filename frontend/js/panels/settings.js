@@ -49,6 +49,7 @@ export function syncSettingsForm() {
   $("muteSetting").checked = prefs.mute;
   $("soundCues").checked = prefs.sound_cues !== false;
   $("wakeWord").checked = !!prefs.wake_word;
+  $("vadAdaptive").checked = prefs.vad_adaptive !== false;
   $("langModeSetting").value = prefs.lang_mode;
   $("theme").value = prefs.theme;
 }
@@ -136,7 +137,7 @@ export function bindSettings() {
     });
   }
   const checks = [["bargeIn", "barge_in"], ["echoGuard", "echo_guard"], ["muteSetting", "mute"], ["soundCues", "sound_cues"],
-    ["memoryOn", "memory"], ["wakeWord", "wake_word"]];
+    ["memoryOn", "memory"], ["wakeWord", "wake_word"], ["vadAdaptive", "vad_adaptive"]];
   for (const [id, key] of checks) {
     $(id).addEventListener("change", (e) => { savePrefs({ [key]: e.target.checked }); emit("settings-changed", key); });
   }

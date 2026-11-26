@@ -15,6 +15,7 @@ export class Player {
     this.ctx = null;
     this.next = 0;
     this.sources = new Set();
+    this.idleAt = 0;        // performance.now() when playback last ended (echo cooldown)
     this.onIdle = null;
     this.onStart = null;
   }
@@ -52,18 +53,32 @@ export class Player {
     this.sources.add(src);
     src.onended = () => {
       this.sources.delete(src);
-      if (!this.sources.size) { this.next = 0; this.onIdle && this.onIdle(); }
+      if (!this.sources.size) { this.next = 0; this.idleAt = performance.now(); this.onIdle && this.onIdle(); }
     };
     if (wasIdle && this.onStart) this.onStart();
     return performance.now() + Math.max(0, start - ctx.currentTime) * 1000;
   }
 
-  /** Stop everything immediately (barge-in / Esc). */
-  stop() {
+  /** Stop playback (barge-in / Esc). `fadeMs` ramps the volume down first so it doesn't cut off with a click. */
+  stop(fadeMs = 0) {
     const had = this.sources.size > 0;
-    for (const s of this.sources) { try { s.onended = null; s.stop(); } catch { /* already stopped */ } }
+    const sources = [...this.sources];
     this.sources.clear();
     this.next = 0;
+    if (had) this.idleAt = performance.now();
+    const end = () => {
+      for (const s of sources) { try { s.onended = null; s.stop(); } catch { /* already stopped */ } }
+      if (this.gain) this.gain.gain.setValueAtTime(this.volume ?? 1, this.ctx.currentTime);
+    };
+    if (fadeMs > 0 && had && this.gain) {
+      const t = this.ctx.currentTime;
+      this.gain.gain.cancelScheduledValues(t);
+      this.gain.gain.setValueAtTime(this.gain.gain.value, t);
+      this.gain.gain.linearRampToValueAtTime(0.0001, t + fadeMs / 1000);
+      setTimeout(end, fadeMs + 10);
+    } else {
+      end();
+    }
     if (had && this.onIdle) this.onIdle();
   }
 

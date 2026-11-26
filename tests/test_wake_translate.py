@@ -167,3 +167,16 @@ def test_translate_mode(ws_app):
         ws.send_text(json.dumps({"type": "text", "text": "how are you"}))
         _until(ws, lambda m: m["type"] == "assistant_done")
         assert gemini == ["how are you"]                                      # back to normal answers
+
+
+def test_browser_voice_fallback_when_tts_is_not_ready(ws_app, monkeypatch):
+    client, main, heard, stt_calls, gemini, _ = ws_app
+    from backend.ws import session
+
+    monkeypatch.setattr(type(session.tts), "ready", property(lambda self: False))
+    with client.websocket_connect("/ws") as ws:
+        ws.receive_text()
+        ws.send_text(json.dumps({"type": "text", "text": "hello"}))
+        ev = _until(ws, lambda m: m["type"] == "assistant_done")
+        spoken = [e for e in ev if e["type"] == "speak_text"]
+        assert spoken and spoken[0]["text"] == "Gemini here." and spoken[0]["lang"] == "en"
