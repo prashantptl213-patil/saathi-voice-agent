@@ -83,6 +83,10 @@ export function reply(i, lang = "en", { copied = false, opened = null } = {}) {
         return i.url ? (hi ? `${i.target} खोलने के लिए Open दबाइए।` : `Tap Open for ${i.target} on the web.`)
           : (hi ? `${i.target} फ़ोन का ऐप है, इसे फ़ोन पर Saathi से खुलवाइए।` : `${i.target} is a phone app. Ask me on your phone and I'll open it there.`);
       }
+      if (!i.url) {
+        return hi ? `Chrome से ${i.target} नहीं खुलता। Saathi का Android ऐप खोलकर वहाँ कहिए, वो सीधे खोल देगा।`
+          : `Chrome can't open ${i.target}. Ask me in the Saathi Android app and I'll open it directly.`;
+      }
       return hi ? `${i.target} खोलने के लिए Open दबाइए।` : `Tap Open to start ${i.target}.`;
     case "copy": return copied ? (hi ? "कॉपी हो गया।" : "Copied.") : (hi ? "कॉपी करने के लिए Copy दबाइए।" : "Tap Copy to copy it.");
     case "share": return hi ? "शेयर करने के लिए Share दबाइए।" : "Tap Share to send it.";

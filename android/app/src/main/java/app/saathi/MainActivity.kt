@@ -186,7 +186,8 @@ class MainActivity : Activity() {
         try {
             if (url.startsWith("intent:")) {
                 val intent = Intent.parseUri(url, Intent.URI_INTENT_SCHEME).apply {
-                    addCategory(Intent.CATEGORY_BROWSABLE)
+                    // opening an app's home screen (MAIN) is fine; anything else only if it accepts web links
+                    if (action != Intent.ACTION_MAIN) addCategory(Intent.CATEGORY_BROWSABLE)
                     component = null
                     selector = null
                 }

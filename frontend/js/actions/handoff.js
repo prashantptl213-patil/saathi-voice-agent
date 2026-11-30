@@ -13,6 +13,12 @@ export const isIOS = (ua = globalThis.navigator?.userAgent || "") => /iPhone|iPa
 
 const enc = encodeURIComponent;
 
+// An intent:// link that starts an installed app on Android (Chrome and the Saathi app), or opens `fallback`.
+// It needs MAIN + LAUNCHER: with only a package nothing matches, and Android goes straight to the fallback.
+export const launchIntent = (pkg, fallback) =>
+  `intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=${pkg};` +
+  `S.browser_fallback_url=${enc(fallback)};end`;
+
 /** "98765 43210" -> "+919876543210"; short numbers (100, 1098) stay as they are. "" if it isn't a number. */
 export function phoneNumber(s) {
   const raw = String(s || "").trim();
@@ -70,9 +76,8 @@ export function rideUrl(app, dest, plat = platform(), ua) {
     return `https://m.uber.com/ul/?action=setPickup&pickup=my_location${dest ? `&dropoff[formatted_address]=${enc(dest)}` : ""}`;
   }
   // an intent: link opens the installed app, or the website if it isn't installed (Chrome and the Saathi app)
-  if (plat === "android" || (plat === "mobile-web" && isAndroid(ua))) {
-    return `intent://#Intent;package=${a.pkg};S.browser_fallback_url=${enc(a.web)};end`;
-  }
+  if (plat === "android") return launchIntent(a.pkg, a.web);
+  if (plat === "mobile-web" && isAndroid(ua) && app === "ola") return deepIntent("olacabs://app/launch", a.pkg, a.web);
   return a.web;
 }
 
@@ -105,43 +110,43 @@ export const APPS = [
   { key: "clock", name: "Clock", pkg: "com.google.android.deskclock", said: ["clock", "alarm", "alarms", "alarm clock", "ghadi"] },
   { key: "gallery", name: "Gallery", pkg: "", said: ["gallery", "photo gallery"] },
   { key: "contacts", name: "Contacts", pkg: "com.google.android.contacts", said: ["contacts", "contact list"] },
-  { key: "messages", name: "Messages", pkg: "com.google.android.apps.messaging", said: ["messages", "sms app", "messaging"] },
-  { key: "dialer", name: "Phone", pkg: "com.google.android.dialer", said: ["phone", "dialer", "phone app", "dial pad", "dialpad"] },
+  { key: "messages", name: "Messages", pkg: "com.google.android.apps.messaging", plain: "sms:", said: ["messages", "sms app", "messaging"] },
+  { key: "dialer", name: "Phone", pkg: "com.google.android.dialer", plain: "tel:", said: ["phone", "dialer", "phone app", "dial pad", "dialpad"] },
   { key: "calendar", name: "Calendar", pkg: "com.google.android.calendar", web: "https://calendar.google.com", said: ["calendar", "google calendar"] },
   { key: "phone_settings", name: "Phone settings", pkg: "", said: ["phone settings", "mobile settings", "system settings", "android settings"] },
   { key: "music", name: "Music", pkg: "", said: ["music", "music player", "gaane"] },
   { key: "files", name: "Files", pkg: "com.google.android.apps.nbu.files", said: ["file manager", "my files", "files app"] },
   { key: "browser", name: "Chrome", pkg: "com.android.chrome", said: ["chrome", "browser"] },
   { name: "Google Photos", pkg: "com.google.android.apps.photos", web: "https://photos.google.com", said: ["photos", "google photos"] },
-  { name: "WhatsApp", pkg: "com.whatsapp", web: "https://web.whatsapp.com", said: ["whatsapp", "whats app", "व्हाट्सऐप"] },
-  { name: "YouTube", pkg: "com.google.android.youtube", web: "https://www.youtube.com", said: ["youtube", "you tube", "यूट्यूब"] },
+  { name: "WhatsApp", pkg: "com.whatsapp", deep: "whatsapp://send", web: "https://web.whatsapp.com", said: ["whatsapp", "whats app", "व्हाट्सऐप"] },
+  { name: "YouTube", pkg: "com.google.android.youtube", deep: "vnd.youtube://", web: "https://www.youtube.com", said: ["youtube", "you tube", "यूट्यूब"] },
   { name: "Gmail", pkg: "com.google.android.gm", web: "https://mail.google.com", said: ["gmail", "mail", "email"] },
-  { name: "Google Maps", pkg: "com.google.android.apps.maps", web: "https://maps.google.com", said: ["maps", "google maps", "map"] },
-  { name: "Instagram", pkg: "com.instagram.android", web: "https://www.instagram.com", said: ["instagram", "insta"] },
-  { name: "Facebook", pkg: "com.facebook.katana", web: "https://www.facebook.com", said: ["facebook", "fb"] },
-  { name: "Telegram", pkg: "org.telegram.messenger", web: "https://web.telegram.org", said: ["telegram"] },
-  { name: "X", pkg: "com.twitter.android", web: "https://x.com", said: ["twitter", "x"] },
-  { name: "LinkedIn", pkg: "com.linkedin.android", web: "https://www.linkedin.com", said: ["linkedin"] },
-  { name: "Snapchat", pkg: "com.snapchat.android", web: "", said: ["snapchat", "snap"] },
-  { name: "Spotify", pkg: "com.spotify.music", web: "https://open.spotify.com", said: ["spotify"] },
-  { name: "Netflix", pkg: "com.netflix.mediaclient", web: "https://www.netflix.com", said: ["netflix"] },
-  { name: "Hotstar", pkg: "in.startv.hotstar", web: "https://www.hotstar.com", said: ["hotstar", "jiohotstar", "disney hotstar"] },
+  { name: "Google Maps", pkg: "com.google.android.apps.maps", plain: "geo:0,0", web: "https://maps.google.com", said: ["maps", "google maps", "map"] },
+  { name: "Instagram", pkg: "com.instagram.android", deep: "instagram://app", web: "https://www.instagram.com", said: ["instagram", "insta"] },
+  { name: "Facebook", pkg: "com.facebook.katana", deep: "fb://feed", web: "https://www.facebook.com", said: ["facebook", "fb"] },
+  { name: "Telegram", pkg: "org.telegram.messenger", deep: "tg://", web: "https://web.telegram.org", said: ["telegram"] },
+  { name: "X", pkg: "com.twitter.android", deep: "twitter://timeline", web: "https://x.com", said: ["twitter", "x"] },
+  { name: "LinkedIn", pkg: "com.linkedin.android", deep: "linkedin://", web: "https://www.linkedin.com", said: ["linkedin"] },
+  { name: "Snapchat", pkg: "com.snapchat.android", deep: "snapchat://", web: "", said: ["snapchat", "snap"] },
+  { name: "Spotify", pkg: "com.spotify.music", deep: "spotify://", web: "https://open.spotify.com", said: ["spotify"] },
+  { name: "Netflix", pkg: "com.netflix.mediaclient", deep: "nflx://", web: "https://www.netflix.com", said: ["netflix"] },
+  { name: "Hotstar", pkg: "in.startv.hotstar", deep: "hotstar://", web: "https://www.hotstar.com", said: ["hotstar", "jiohotstar", "disney hotstar"] },
   { name: "Amazon", pkg: "in.amazon.mShop.android.shopping", web: "https://www.amazon.in", said: ["amazon"] },
-  { name: "Flipkart", pkg: "com.flipkart.android", web: "https://www.flipkart.com", said: ["flipkart"] },
-  { name: "Swiggy", pkg: "in.swiggy.android", web: "https://www.swiggy.com", said: ["swiggy"] },
-  { name: "Zomato", pkg: "com.application.zomato", web: "https://www.zomato.com", said: ["zomato"] },
+  { name: "Flipkart", pkg: "com.flipkart.android", deep: "flipkart://", web: "https://www.flipkart.com", said: ["flipkart"] },
+  { name: "Swiggy", pkg: "in.swiggy.android", deep: "swiggy://", web: "https://www.swiggy.com", said: ["swiggy"] },
+  { name: "Zomato", pkg: "com.application.zomato", deep: "zomato://", web: "https://www.zomato.com", said: ["zomato"] },
   { name: "Blinkit", pkg: "com.grofers.customerapp", web: "https://blinkit.com", said: ["blinkit"] },
   { name: "Zepto", pkg: "com.zeptoconsumerapp", web: "https://www.zeptonow.com", said: ["zepto"] },
-  { name: "Google Pay", pkg: "com.google.android.apps.nbu.paisa.user", web: "", said: ["gpay", "google pay", "g pay"] },
-  { name: "PhonePe", pkg: "com.phonepe.app", web: "", said: ["phonepe", "phone pe"] },
-  { name: "Paytm", pkg: "net.one97.paytm", web: "https://paytm.com", said: ["paytm"] },
-  { name: "Uber", pkg: "com.ubercab", web: "https://m.uber.com", said: ["uber"] },
-  { name: "Ola", pkg: "com.olacabs.customer", web: "https://book.olacabs.com", said: ["ola"] },
+  { name: "Google Pay", pkg: "com.google.android.apps.nbu.paisa.user", deep: "tez://upi/", web: "", said: ["gpay", "google pay", "g pay"] },
+  { name: "PhonePe", pkg: "com.phonepe.app", deep: "phonepe://", web: "", said: ["phonepe", "phone pe"] },
+  { name: "Paytm", pkg: "net.one97.paytm", deep: "paytmmp://", web: "https://paytm.com", said: ["paytm"] },
+  { name: "Uber", pkg: "com.ubercab", deep: "uber://", web: "https://m.uber.com", said: ["uber"] },
+  { name: "Ola", pkg: "com.olacabs.customer", deep: "olacabs://app/launch", web: "https://book.olacabs.com", said: ["ola"] },
   { name: "Rapido", pkg: "com.rapido.passenger", web: "https://www.rapido.bike", said: ["rapido"] },
   { name: "IRCTC", pkg: "cris.org.in.prs.ima", web: "https://www.irctc.co.in", said: ["irctc"] },
   { name: "Cricbuzz", pkg: "com.cricbuzz.android", web: "https://www.cricbuzz.com", said: ["cricbuzz"] },
   { name: "Truecaller", pkg: "com.truecaller", web: "", said: ["truecaller"] },
-  { name: "Play Store", pkg: "com.android.vending", web: "https://play.google.com", said: ["play store", "playstore", "google play"] },
+  { name: "Play Store", pkg: "com.android.vending", deep: "market://search?q=", web: "https://play.google.com", said: ["play store", "playstore", "google play"] },
 ];
 
 /** The app someone means by "calculator", "whats app", "insta"... or null. */
@@ -150,11 +155,27 @@ export function findApp(said) {
   return APPS.find((a) => a.said.includes(s)) || null;
 }
 
-/** The link that opens an app: an intent:// on Android (falls back to the website or Play Store), else the website. */
-export function appUrl({ pkg = "", web = "" } = {}, plat = platform(), ua) {
-  if (pkg && (plat === "android" || (plat === "mobile-web" && isAndroid(ua)))) {
-    const fallback = web || `https://play.google.com/store/apps/details?id=${pkg}`;
-    return `intent://#Intent;package=${pkg};S.browser_fallback_url=${enc(fallback)};end`;
+/** A deep-link intent: opens the app at `deep` (e.g. whatsapp://send), or `fallback` if it isn't installed. */
+export function deepIntent(deep, pkg, fallback) {
+  const [, scheme, rest] = deep.match(/^([\w.+-]+):(?:\/\/)?(.*)$/) || [];
+  return `intent://${rest}#Intent;scheme=${scheme};package=${pkg};S.browser_fallback_url=${enc(fallback)};end`;
+}
+
+/**
+ * The link that opens an app, or null.
+ *   Saathi app: the app's home screen (the native side opens any launcher app).
+ *   Chrome on Android: only deep links (custom schemes) or plain tel:/sms:/geo: work. Otherwise the website,
+ *     which Android often hands to the installed app. Calculator, camera etc. need the Saathi app.
+ *   Computer: the website.
+ */
+export function appUrl(app = {}, plat = platform(), ua) {
+  const a = { ...(APPS.find((x) => x.pkg && x.pkg === app.pkg) || {}), ...app };
+  const store = a.pkg ? `https://play.google.com/store/apps/details?id=${a.pkg}` : "";
+  if (plat === "android" && a.pkg) return launchIntent(a.pkg, a.web || store);
+  if (plat === "mobile-web" && isAndroid(ua)) {
+    if (a.plain) return a.plain;
+    if (a.deep && a.pkg) return deepIntent(a.deep, a.pkg, a.web || store);
+    return a.web || null;
   }
-  return web || null;
+  return a.web || null;
 }

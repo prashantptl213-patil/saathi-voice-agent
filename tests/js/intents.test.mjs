@@ -49,7 +49,18 @@ test("links", () => {
   assert.equal(link.mapsUrl("MG Road", "desktop"), "https://www.google.com/maps/dir/?api=1&destination=MG%20Road");
   assert.equal(link.upiUrl({ vpa: "shop@okaxis", name: "Shop", amount: 200, note: "tea" }),
     "upi://pay?pa=shop%40okaxis&pn=Shop&am=200.00&cu=INR&tn=tea");
-  assert.match(link.rideUrl("ola", "", "android"), /^intent:\/\/#Intent;package=com\.olacabs\.customer;/);
+  assert.match(link.rideUrl("ola", "", "android"), /^intent:\/\/#Intent;action=android\.intent\.action\.MAIN;category=android\.intent\.category\.LAUNCHER;package=com\.olacabs\.customer;/);
+  assert.match(link.rideUrl("ola", "", "mobile-web", "Android"), /^intent:\/\/app\/launch#Intent;scheme=olacabs;package=com\.olacabs\.customer;/);
+  assert.equal(link.rideUrl("rapido", "", "mobile-web", "Android"), "https://www.rapido.bike/");
+  // Saathi app: the home screen. Chrome: a deep link (Chrome won't open an app's home screen), or the website.
+  assert.equal(link.appUrl({ pkg: "com.whatsapp", web: "https://web.whatsapp.com" }, "android"),
+    "intent://#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.whatsapp;" +
+    "S.browser_fallback_url=https%3A%2F%2Fweb.whatsapp.com;end");
+  assert.equal(link.appUrl({ pkg: "com.whatsapp", web: "https://web.whatsapp.com" }, "mobile-web", "Android"),
+    "intent://send#Intent;scheme=whatsapp;package=com.whatsapp;S.browser_fallback_url=https%3A%2F%2Fweb.whatsapp.com;end");
+  assert.equal(link.appUrl({ pkg: "com.google.android.calculator" }, "mobile-web", "Android"), null);   // needs the Saathi app
+  assert.equal(link.appUrl({ pkg: "com.google.android.dialer" }, "mobile-web", "Android"), "tel:");
+  assert.equal(link.appUrl({ pkg: "in.amazon.mShop.android.shopping", web: "https://www.amazon.in" }, "mobile-web", "Android"), "https://www.amazon.in");
   assert.equal(link.rideUrl("ola", "", "desktop"), "https://book.olacabs.com/");
   assert.equal(link.platform("Mozilla/5.0 (Linux; Android 14) SaathiAndroid/1.0"), "android");
   assert.equal(link.platform("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0)"), "mobile-web");

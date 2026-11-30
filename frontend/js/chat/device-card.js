@@ -20,7 +20,8 @@ const HEAD = {
   pay: (i) => ["₹", `Pay ${i.params.amount ? rupees(i.params.amount) + " " : ""}to ${who(i)}`,
     [i.params.vpa, i.params.note].filter(Boolean).join(" · ") || "UPI"],
   "calendar.add": (i) => ["📅", i.target, whenText(i.params)],
-  "app.open": (i) => ["📱", `Open ${i.target}`, i.platform === "desktop" ? (i.url ? "On the web" : "A phone app") : "App"],
+  "app.open": (i) => ["📱", `Open ${i.target}`, i.platform === "desktop" ? (i.url ? "On the web" : "A phone app")
+    : i.url || i.platform === "android" ? "App" : "Opens from the Saathi Android app"],
   copy: () => ["📋", "Copy the reply", ""],
   share: () => ["🔗", "Share the reply", ""],
 };
