@@ -31,6 +31,7 @@ def test_open_when_no_password(monkeypatch):
 
 def test_requires_login(locked):
     assert locked.get("/healthz").status_code == 200          # public probe
+    assert locked.get("/health").status_code == 200           # the same, for Cloud Run
     assert locked.get("/api/config").status_code == 401        # API -> 401 JSON
     r = locked.get("/")
     assert r.status_code == 303 and r.headers["location"] == "/login"

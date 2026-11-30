@@ -41,8 +41,16 @@ class SetupActivity : Activity() {
         connect.isEnabled = false
         status.setText(R.string.setup_checking)
         Thread {
-            val result = runCatching { Api.get(server, "/healthz") }
-            val ok = result.getOrNull()?.contains("\"ok\"") == true
+            // Cloud Run keeps every path ending in "z" (/healthz) for itself, so try /health first, and the
+            // app manifest (public on every Saathi version) last
+            val probes = listOf("/health" to "\"ok\"", "/healthz" to "\"ok\"", "/manifest.webmanifest" to "Saathi")
+            var result: Result<String> = Result.failure(Exception("not tried"))
+            var ok = false
+            for ((path, mark) in probes) {
+                result = runCatching { Api.get(server, path) }
+                if (result.getOrNull()?.contains(mark) == true) { ok = true; break }
+                if (result.exceptionOrNull() is SSLException) break   // a certificate question, not a missing path
+            }
             // a self-signed certificate (make_cert.py): read its fingerprint so the user can decide
             val fp = if (!ok && server.startsWith("https://") && result.exceptionOrNull() is SSLException) {
                 Tls.peek(server)

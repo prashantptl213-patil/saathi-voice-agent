@@ -90,7 +90,7 @@ At the end it prints `Live at: https://saathi-….run.app`. Open it, sign in, an
 Run the same command again after code changes; it rebuilds and replaces the service.
 
 ### 4. Check it works
-* `https://…/healthz` shows `{"ok": true, "version": "1.0.0"}` (no login needed).
+* `https://…/health` shows `{"ok": true, "version": "1.0.0"}` (no login needed).
 * In a private window, `https://…/api/config` returns 401, which proves the login works.
 * Sign in and type "hello". The first visit after a sleep takes about 15–30 s (cold start: the container starts and
   loads the models); after that, replies come as on your laptop.

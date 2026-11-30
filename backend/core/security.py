@@ -21,7 +21,7 @@ from backend.core.config import settings
 log = logging.getLogger("security")
 
 COOKIE = "saathi_session"
-PUBLIC_PATHS = {"/login", "/logout", "/healthz", "/favicon.ico", "/manifest.webmanifest", "/sw.js", "/offline.html"}
+PUBLIC_PATHS = {"/login", "/logout", "/healthz", "/health", "/favicon.ico", "/manifest.webmanifest", "/sw.js", "/offline.html"}
 # Chrome fetches the manifest + icons without cookies; Android verifies /.well-known/assetlinks.json anonymously.
 PUBLIC_PREFIXES = ("/static/icons/", "/.well-known/")
 

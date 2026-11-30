@@ -216,7 +216,7 @@ switch ($Action) {
             --set-env-vars $envs --set-secrets $sec --project $Project
         $url = (& gcloud run services describe $Service --region $Region --format="value(status.url)").Trim()
         Write-Host "`nLive at: $url   (sign in with your app password)" -ForegroundColor Green
-        Write-Host "Check:   $url/healthz"
+        Write-Host "Check:   $url/health   (not /healthz: Cloud Run keeps that path for itself)"
     }
 
     # ------------------------------------------------------------------------------------- set-news-key

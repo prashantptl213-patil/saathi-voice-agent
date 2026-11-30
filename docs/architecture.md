@@ -87,7 +87,7 @@ data/               runtime data, not in git except data/docs/about-me.md
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/healthz` | Liveness (public) |
+| GET | `/health`, `/healthz` | Liveness (public). On Cloud Run use `/health`: Google answers `/healthz` itself |
 | GET | `/api/health` | Version and model-loading status |
 | GET | `/api/config`, `/api/models` | UI settings and available Gemini models |
 | GET, POST | `/api/conversations` | List or create chats |

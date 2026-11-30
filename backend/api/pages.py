@@ -22,6 +22,7 @@ async def index():
 
 
 @router.get("/healthz")
+@router.get("/health")   # Cloud Run answers /healthz itself (a Google 404), so the app and checks use /health
 async def healthz():
     """Liveness probe for Docker / Render / Cloud Run: 200 as soon as the server is up (models may still load)."""
     return {"ok": True, "version": __version__}
