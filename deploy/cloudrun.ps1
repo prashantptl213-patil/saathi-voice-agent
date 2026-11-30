@@ -3,7 +3,7 @@ Saathi on Google Cloud Run - low-cost setup (Windows PowerShell 5.1+, needs the 
 
     .\deploy\cloudrun.ps1 setup    -Project my-saathi-123     # once: APIs, registry, bucket, secrets, budget
     .\deploy\cloudrun.ps1 deploy   -Project my-saathi-123     # build in Cloud Build + deploy (~20 min)
-    .\deploy\cloudrun.ps1 deploy   -Project my-saathi-123 -FromImage docker.io/<user>/saathi:latest   # deploy a built image
+    .\deploy\cloudrun.ps1 deploy   -Project my-saathi-123 -SkipBuild   # deploy the image already in Artifact Registry
     .\deploy\cloudrun.ps1 set-news-key -Project my-saathi-123  # Currents news key from .env -> Secret Manager
     .\deploy\cloudrun.ps1 status   -Project my-saathi-123     # URL, settings, what is costing money
     .\deploy\cloudrun.ps1 backup   -Project my-saathi-123     # download your chats/notes/docs from the bucket
@@ -26,7 +26,7 @@ param(
     [string]$Memory = "4Gi",                  # measured peak 2.24 GiB with both STT models
     [int]$IdleMinutes = 10,
     [double]$Budget = 0,                      # 0 = 200 for INR accounts, 3 for USD accounts
-    [string]$FromImage = ""                   # deploy this image instead of building one (e.g. from Docker Hub)
+    [switch]$SkipBuild                        # deploy the image already in Artifact Registry (cloudbuild.dockerhub.yaml)
 )
 
 $ErrorActionPreference = "Stop"
@@ -192,16 +192,11 @@ switch ($Action) {
     # ------------------------------------------------------------------------------------------ deploy
     "deploy" {
         $root = Split-Path -Parent $PSScriptRoot
-        if ($FromImage) {
-            $Image = $FromImage
-            # Cloud Run pulls Docker Hub images through mirror.gcr.io, which can keep serving an old ":latest".
-            # Pin the digest Docker Hub has right now, so the deploy always gets the image just pushed.
-            if ($Image -match '^(?:docker\.io/)?([\w.-]+)/([\w.-]+):([\w.-]+)$') {
-                $tag = Invoke-RestMethod "https://hub.docker.com/v2/repositories/$($Matches[1])/$($Matches[2])/tags/$($Matches[3])" -TimeoutSec 20
-                if ($tag.digest) { $Image = "docker.io/$($Matches[1])/$($Matches[2])@$($tag.digest)" }
-                Write-Host "  Docker Hub $($Matches[3]) = $($tag.digest) (pushed $($tag.last_updated))"
-            }
-            Step "Using the image $Image (no build)"
+        if ($SkipBuild) {
+            $digest = (& gcloud artifacts docker images describe $Image --project $Project --format="value(image_summary.digest)" 2>$null)
+            if (-not $digest) { throw "No image at $Image. Build it first (deploy/cloudbuild.dockerhub.yaml)." }
+            $Image = ($Image -replace ':[\w.-]+$', '') + "@" + $digest.Trim()   # this exact image, not whatever the tag means later
+            Step "Deploying the image already in Artifact Registry ($Image)"
         } else {
             Step "Building the image in Cloud Build (~15-25 min: installs packages and bakes ~2 GB of models)"
             Push-Location $root

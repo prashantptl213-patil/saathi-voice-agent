@@ -1,0 +1,8 @@
+# Copy an image that is already on Docker Hub into this project's Artifact Registry (no rebuild, ~2 min).
+#   gcloud builds submit --no-source --config deploy/cloudbuild.copy.yaml --substitutions _DH_USER=<dockerhub-user>
+steps:
+  - name: gcr.io/go-containerregistry/gcrane
+    args: ['cp', 'docker.io/${_DH_USER}/saathi:latest', '${_REGION}-docker.pkg.dev/$PROJECT_ID/saathi/saathi:latest']
+substitutions:
+  _REGION: asia-south1
+timeout: 1200s

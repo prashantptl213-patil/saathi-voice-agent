@@ -110,9 +110,16 @@ Redeploying the same `:latest` tag does **not** pick up new code: the image has 
 # either: build in Cloud Build and deploy (Artifact Registry)
 .\deploy\cloudrun.ps1 deploy -Project <PROJECT_ID>
 
-# or: rebuild the Docker Hub image, then deploy that image
+# or: build once for Docker Hub + Artifact Registry, then deploy without building again
 gcloud builds submit --config deploy/cloudbuild.dockerhub.yaml --substitutions _DH_USER=<dockerhub-user> .
-.\deploy\cloudrun.ps1 deploy -Project <PROJECT_ID> -FromImage docker.io/<dockerhub-user>/saathi:latest
+.\deploy\cloudrun.ps1 deploy -Project <PROJECT_ID> -SkipBuild
+```
+
+Don't deploy `docker.io/...` images directly: Cloud Run pulls them through `mirror.gcr.io`, which can keep
+serving an old `:latest`. An image that is only on Docker Hub can be copied over without rebuilding:
+
+```powershell
+gcloud builds submit --no-source --config deploy/cloudbuild.copy.yaml --substitutions _DH_USER=<dockerhub-user>
 ```
 
 ### 5. Watch the spending
