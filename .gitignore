@@ -25,6 +25,7 @@ service-account*.json
 # --- runtime data (personal) ---
 data/index/
 data/*.db
+backend/data/
 data/*.db-*
 data/voice_check/
 data/notepad/
