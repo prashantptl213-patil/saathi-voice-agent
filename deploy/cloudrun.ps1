@@ -3,6 +3,8 @@ Saathi on Google Cloud Run - low-cost setup (Windows PowerShell 5.1+, needs the 
 
     .\deploy\cloudrun.ps1 setup    -Project my-saathi-123     # once: APIs, registry, bucket, secrets, budget
     .\deploy\cloudrun.ps1 deploy   -Project my-saathi-123     # build in Cloud Build + deploy (~20 min)
+    .\deploy\cloudrun.ps1 deploy   -Project my-saathi-123 -SkipBuild   # deploy the image already in Artifact Registry
+    .\deploy\cloudrun.ps1 set-news-key -Project my-saathi-123  # Currents news key from .env -> Secret Manager
     .\deploy\cloudrun.ps1 status   -Project my-saathi-123     # URL, settings, what is costing money
     .\deploy\cloudrun.ps1 backup   -Project my-saathi-123     # download your chats/notes/docs from the bucket
     .\deploy\cloudrun.ps1 teardown -Project my-saathi-123     # delete EVERYTHING this script created
@@ -15,7 +17,7 @@ Cost design (see deploy\cloudrun.md):
 Secrets are typed in (hidden) and go straight to Secret Manager; nothing is written to the repo.
 #>
 param(
-    [Parameter(Position = 0, Mandatory = $true)][ValidateSet("setup", "deploy", "set-key", "status", "backup", "teardown")]
+    [Parameter(Position = 0, Mandatory = $true)][ValidateSet("setup", "deploy", "set-key", "set-news-key", "status", "backup", "teardown")]
     [string]$Action,
     [Parameter(Mandatory = $true)][string]$Project,
     [string]$Region = "asia-south1",          # Mumbai: closest to India, Tier 1 (cheapest) pricing
@@ -23,7 +25,8 @@ param(
     [string]$Cpu = "2",
     [string]$Memory = "4Gi",                  # measured peak 2.24 GiB with both STT models
     [int]$IdleMinutes = 10,
-    [double]$Budget = 0                       # 0 = 200 for INR accounts, 3 for USD accounts
+    [double]$Budget = 0,                      # 0 = 200 for INR accounts, 3 for USD accounts
+    [switch]$SkipBuild                        # deploy the image already in Artifact Registry (cloudbuild.dockerhub.yaml)
 )
 
 $ErrorActionPreference = "Stop"
@@ -32,7 +35,8 @@ $Image = "$Region-docker.pkg.dev/$Project/$Repo/${Service}:latest"
 $SaName = "saathi-run"
 $Sa = "$SaName@$Project.iam.gserviceaccount.com"
 $Bucket = "$Project-saathi-data"
-$Secrets = @{ gemini = "saathi-gemini-key"; password = "saathi-app-password"; session = "saathi-session-secret" }
+$Secrets = @{ gemini = "saathi-gemini-key"; password = "saathi-app-password"; session = "saathi-session-secret"
+             news = "saathi-currents-key" }   # news is optional (set-news-key)
 
 function Run {
     # run gcloud, stop on failure (native commands don't throw in PowerShell)
@@ -188,23 +192,43 @@ switch ($Action) {
     # ------------------------------------------------------------------------------------------ deploy
     "deploy" {
         $root = Split-Path -Parent $PSScriptRoot
-        Step "Building the image in Cloud Build (~15-25 min: installs packages and bakes ~2 GB of models)"
-        Push-Location $root
-        try { Run builds submit --tag $Image --timeout=3600s --project $Project . }
-        finally { Pop-Location }
+        if ($SkipBuild) {
+            $digest = (& gcloud artifacts docker images describe $Image --project $Project --format="value(image_summary.digest)" 2>$null)
+            if (-not $digest) { throw "No image at $Image. Build it first (deploy/cloudbuild.dockerhub.yaml)." }
+            $Image = ($Image -replace ':[\w.-]+$', '') + "@" + $digest.Trim()   # this exact image, not whatever the tag means later
+            Step "Deploying the image already in Artifact Registry ($Image)"
+        } else {
+            Step "Building the image in Cloud Build (~15-25 min: installs packages and bakes ~2 GB of models)"
+            Push-Location $root
+            try { Run builds submit --tag $Image --timeout=3600s --project $Project . }
+            finally { Pop-Location }
+        }
 
         Step "Deploying to Cloud Run ($Cpu vCPU / $Memory, scale 0..1, request-based billing)"
         $envs = "^;^STORAGE_BACKEND=gcs;GCS_BUCKET=$Bucket;IDLE_DISCONNECT_MIN=$IdleMinutes;CPU_THREADS=$Cpu;" +
                 "STT_ENGINE=hybrid;TIMEZONE=Asia/Kolkata;DEFAULT_CITY=Bangalore;LOG_LEVEL=INFO"
         $sec = "GEMINI_API_KEY=$($Secrets.gemini):latest,APP_PASSWORD=$($Secrets.password):latest," +
                "SESSION_SECRET=$($Secrets.session):latest"
+        if (Try-Run secrets describe $Secrets.news --project $Project) { $sec += ",CURRENTS_API_KEY=$($Secrets.news):latest" }
         Run run deploy $Service --image $Image --region $Region --service-account $Sa `
             --cpu $Cpu --memory $Memory --min-instances 0 --max-instances 1 --concurrency 10 `
             --timeout 3600 --cpu-boost --cpu-throttling --port 8080 --allow-unauthenticated `
             --set-env-vars $envs --set-secrets $sec --project $Project
         $url = (& gcloud run services describe $Service --region $Region --format="value(status.url)").Trim()
         Write-Host "`nLive at: $url   (sign in with your app password)" -ForegroundColor Green
-        Write-Host "Check:   $url/healthz"
+        Write-Host "Check:   $url/health   (not /healthz: Cloud Run keeps that path for itself)"
+    }
+
+    # ------------------------------------------------------------------------------------- set-news-key
+    "set-news-key" {
+        Step "Store the Currents news key from .env in Secret Manager (used from the next deploy)"
+        $envFile = Join-Path (Split-Path -Parent $PSScriptRoot) ".env"
+        $line = if (Test-Path $envFile) { Get-Content $envFile | Where-Object { $_ -match '^\s*CURRENTS_API_KEY\s*=' } | Select-Object -Last 1 }
+        $k = if ($line) { ($line -split '=', 2)[1].Trim().Trim('"') } else { "" }
+        if (-not $k) { throw "No CURRENTS_API_KEY in .env. Add it there first." }
+        Set-Secret $Secrets.news $k
+        $k = $null
+        Write-Host "Saved. Now run:  .\deploy\cloudrun.ps1 deploy -Project $Project" -ForegroundColor Green
     }
 
     # ------------------------------------------------------------------------------------------ set-key

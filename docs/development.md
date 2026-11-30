@@ -8,8 +8,9 @@
 2. Copies `.env.example` → `.env`. Put your `GEMINI_API_KEY` there, never in `.env.example`.
 3. Downloads and prepares the models into `data/models/`, about 2 GB: Parakeet 650 MB, Supertonic 400 MB,
    Whisper-Hinglish 290 MB plus its CTranslate2 copy, and e5 470 MB.
-4. Downloads the browser voice-detector files into `static/vendor/` (about 14 MB, SHA-256 checked).
-5. Runs `scripts/check_system.py`, which also lists the Gemini models your key can use.
+4. Downloads the browser voice-detector files and the QR code library into `frontend/vendor/` (about 14 MB,
+   SHA-256 checked).
+5. Runs `scripts/setup/check_system.py`, which also lists the Gemini models your key can use.
 
 If PowerShell blocks scripts: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`.
 
@@ -21,9 +22,10 @@ benchmark (with or without Gemini), STT eval, agent eval, make eval audio, and s
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q     # fast: no models, no network
 ruff check .                                 # lint (ruff check . --fix fixes most issues)
+node --test tests/js                         # action lookup, intent parser, links (Node 18+, no npm packages)
 ```
 
-CI (`.github/workflows/ci.yml`) runs ruff and pytest with only `requirements-ci.txt` installed, then builds the
+CI (`.github/workflows/ci.yml`) runs ruff, pytest and the Node tests with only `requirements-ci.txt` installed, then builds the
 Docker image without pushing it. Heavy libraries (torch, ONNX, Supertonic) are imported lazily inside the engines,
 so the tests never load them.
 
@@ -50,19 +52,19 @@ speech to the moment the first audio starts playing.
 | `FILLER_AUDIO=1` | `.env` | Plays "One moment." as soon as a slow tool starts |
 | Power | Windows | On battery with the Balanced power plan, the local stages were about 2× slower |
 
-**Benchmark**: `python scripts\bench_latency.py` runs `tests\audio\*.wav` through STT → Gemini → chunker → TTS, the
+**Benchmark**: `python scripts\eval\bench_latency.py` runs `tests\audio\*.wav` through STT → Gemini → chunker → TTS, the
 same way the server does, and prints p50/p90 per stage.
 - `--no-llm` skips Gemini, so it uses no quota.
 - `--glob "chat*.wav"` runs only the turns that don't call tools.
 
 ## Evaluation
 
-- `python scripts\make_eval_audio.py` regenerates the 30 eval clips (10 English, 10 Hindi, 10 Hinglish, defined in
+- `python scripts\eval\make_eval_audio.py` regenerates the 30 eval clips (10 English, 10 Hindi, 10 Hinglish, defined in
   `tests\eval\manifest.json`) and the benchmark clips, using synthetic voices plus light noise. Synthetic speech is
   cleaner than a real mic, so treat the WER as optimistic. To use your own recordings, save them as
   `tests\eval\audio\<id>.wav` and pass `--keep`.
-- `python scripts\eval_stt.py [--engines hybrid,parakeet,hinglish-ct2] [-v]` prints WER/CER per language.
-- `python scripts\eval_agent.py` runs 25 prompts and checks the tool called and the reply language and script. Tools
+- `python scripts\eval\eval_stt.py [--engines hybrid,parakeet,hinglish-ct2] [-v]` prints WER/CER per language.
+- `python scripts\eval\eval_agent.py` runs 25 prompts and checks the tool called and the reply language and script. Tools
   are mocked unless you pass `--live`. It uses about 50 Gemini requests, so add `--delay` on the free tier.
 
 Results on a 4-core laptop (synthetic clips):
@@ -76,6 +78,6 @@ Results on a 4-core laptop (synthetic clips):
 
 ## Web app assets
 
-- Icons: edit `static/icons/logo.svg`, or bring a PNG, then run `python scripts\make_icons.py [--source logo.png]`.
-- The service worker (`static/sw.js`) caches only the app shell. Its cache name includes a hash of the files, so
+- Icons: edit `frontend/icons/logo.svg`, or bring a PNG, then run `python scripts\setup\make_icons.py [--source logo.png]`.
+- The service worker (`frontend/sw.js`) caches only the app shell. Its cache name includes a hash of the files, so
   each deploy replaces it. To check installability: Chrome DevTools → **Application** → *Manifest*.

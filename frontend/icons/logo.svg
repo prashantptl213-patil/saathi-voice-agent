@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Saathi">
+  <!-- Saathi logo: a speech bubble holding a sound wave. To change it, run scripts/setup/make_icons.py (see its source option). -->
+  <rect width="512" height="512" rx="112" fill="rgb(15, 118, 110)"/>
+  <g fill="rgb(248, 247, 244)">
+    <rect x="104" y="124" width="304" height="224" rx="76"/>
+    <polygon points="150,330 138,410 230,344"/>
+  </g>
+  <g fill="rgb(15, 118, 110)"><rect x="157" y="202" width="26" height="68" rx="13"/><rect x="200" y="174" width="26" height="124" rx="13"/><rect x="243" y="148" width="26" height="176" rx="13"/><rect x="286" y="174" width="26" height="124" rx="13"/><rect x="329" y="202" width="26" height="68" rx="13"/></g>
+</svg>

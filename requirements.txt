@@ -35,3 +35,5 @@ ddgs>=9.0                 # DuckDuckGo search, no API key
 pytest>=8.0
 pillow>=10                # scripts/make_icons.py only
 websockets>=12            # scripts / smoke tests
+# reminder notifications when the app is closed (Web Push); optional
+pywebpush>=2.0

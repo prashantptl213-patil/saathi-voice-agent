@@ -8,7 +8,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.text_utils import (  # noqa: E402
+from backend.core.text import (  # noqa: E402
     SentenceChunker,
     apply_hotwords,
     detect_lang,
@@ -95,7 +95,7 @@ class FakeEngine:
 
 
 def _router(p_text, p_lp, w_text, w_lp=-0.2):
-    from app.stt import STT
+    from backend.voice.stt import STT
 
     r = STT("hybrid")
     r._engines = {"parakeet": FakeEngine("parakeet", p_text, p_lp),
@@ -142,7 +142,7 @@ def test_stt_rejects_short_and_silent_audio():
 
 # -- protocol -------------------------------------------------------------------
 def test_audio_frame_roundtrip():
-    from app.protocol import KIND_FILLER, pack_audio_frame, unpack_audio_frame
+    from backend.core.protocol import KIND_FILLER, pack_audio_frame, unpack_audio_frame
 
     pcm = (np.arange(10, dtype="<i2")).tobytes()
     f = unpack_audio_frame(pack_audio_frame(7, 3, 44100, pcm, KIND_FILLER))
@@ -151,7 +151,7 @@ def test_audio_frame_roundtrip():
 
 
 def test_summarize_tool_citations():
-    from app.protocol import summarize_tool
+    from backend.core.protocol import summarize_tool
 
     s = summarize_tool("search_documents", {"query": "rent"}, {"results": [
         {"source": "lease.pdf", "page": 2, "text": "..."}, {"source": "lease.pdf", "page": 2, "text": "..."},
@@ -162,7 +162,7 @@ def test_summarize_tool_citations():
 
 # -- tools ----------------------------------------------------------------------
 def test_registry_ttl_cache():
-    from app.tools.registry import Registry
+    from backend.tools.registry import Registry
 
     reg = Registry()
     calls = {"n": 0}
@@ -182,7 +182,7 @@ def test_registry_ttl_cache():
 
 
 def test_reminder_validation():
-    from app.tools.builtin import add_reminder, now_local
+    from backend.tools.builtin import add_reminder, now_local
 
     past = (now_local() - timedelta(hours=2)).strftime("%Y-%m-%d %H:%M")
     assert "error" in add_reminder("call mom", remind_at=past)
@@ -192,7 +192,7 @@ def test_reminder_validation():
 
 # -- conversations --------------------------------------------------------------
 def test_conversation_store(tmp_path):
-    from app.conversations import ConversationStore, title_from_text
+    from backend.storage.conversations import ConversationStore, title_from_text
 
     s = ConversationStore(tmp_path / "c.db")
     c = s.create(title_from_text("kal bangalore ka mausam kaisa rahega bhai batao na"))
@@ -214,7 +214,7 @@ def test_conversation_store(tmp_path):
 
 
 def test_conversation_history_to_gemini():
-    from app.llm import Conversation
+    from backend.agent.llm import Conversation
 
     conv = Conversation.from_messages([
         {"role": "assistant", "text": "orphan"},  # leading model turn is dropped
@@ -230,7 +230,7 @@ def test_conversation_history_to_gemini():
 
 # -- RAG pages / headings ---------------------------------------------------------
 def test_rag_sections_and_pages(tmp_path):
-    from app.rag import RAG, split_sections
+    from backend.agent.rag import RAG, split_sections
 
     secs = split_sections("# Home\nRent is due on the 5th.\n\n## Work\nOffice in Koramangala.", markdown=True)
     assert [h for h, _ in secs] == ["Home", "Work"]

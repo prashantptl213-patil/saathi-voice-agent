@@ -12,6 +12,6 @@ Thanks for helping out! Keep changes small and focused.
 4. New settings go behind an environment variable with a safe default. Add them to `.env.example` and the README table.
 5. Never commit secrets (`.env`, keys, keystores) or personal data (`data/`).
 6. Open a pull request that explains what changed and why. For latency or accuracy changes, include the
-   before/after numbers from `scripts/bench_latency.py` or `scripts/eval_stt.py`.
+   before/after numbers from `scripts/eval/bench_latency.py` or `scripts/eval/eval_stt.py`.
 
 Rules: stay free and open source, stay CPU-friendly, and don't add paid services.

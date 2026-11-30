@@ -15,7 +15,7 @@ does for you. Every option has a safe default; only `GEMINI_API_KEY` is required
 
 | Variable | Default | What it does |
 |---|---|---|
-| `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` | `gemini-3.6-flash` / `gemini-3.5-flash-lite` | Main model, and the model used on 429/5xx and for small helper calls. Run `python scripts\check_system.py` to list what your key can use |
+| `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` | `gemini-3.6-flash` / `gemini-3.5-flash-lite` | Main model, and the model used on 429/5xx and for small helper calls. Run `python scripts\setup\check_system.py` to list what your key can use |
 | `GEMINI_THINKING` / `GEMINI_THINKING_DOCS` | `off` / `low` | Thinking level for chat, and after a document search |
 | `MAX_HISTORY_TURNS` | `12` | Past turns sent to Gemini |
 | `AUTO_TITLE` | `words` | `words` = first words of the chat, `llm` = a Gemini-written title |
@@ -52,7 +52,49 @@ does for you. Every option has a safe default; only `GEMINI_API_KEY` is required
 | `EMBED_MODEL` / `DOCS_DIR` | `intfloat/multilingual-e5-small` / `data/docs` | Document search |
 | `RERANKER` / `RERANKER_MODEL` | `0` / `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` | Optional reranker (about 470 MB download) |
 | `CRICAPI_KEY` | empty | Optional free cricket API key; otherwise web search is used |
+| `CURRENTS_API_KEY` | empty | Optional free key from currentsapi.services for news; otherwise web search is used |
 | `CACHE_WEATHER_S` / `CACHE_CRICKET_S` / `CACHE_SEARCH_S` | `600` / `30` / `300` | Tool result cache times (seconds) |
+
+## Voice actions (optional)
+
+See [actions.md](actions.md). The older `ROUTER_*` names still work.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `ENABLE_FUNCTION_ACTIONS` | `0` | Turn on FunctionGemma in front of Gemini |
+| `ACTIONS_BACKEND` | `onnx` | `onnx`, `transformers`, `vllm` or `ollama` |
+| `ACTIONS_MODEL` | `google/functiongemma-270m-it` | For `transformers`: Hugging Face model or a local folder (your fine-tuned model). The google/ model is gated: needs `HF_TOKEN` |
+| `ACTIONS_ONNX_MODEL` / `ACTIONS_ONNX_FILE` | `onnx-community/functiongemma-270m-it-ONNX` / `model_q4.onnx` | For `onnx` |
+| `ACTIONS_ENDPOINT` / `ACTIONS_ENDPOINT_MODEL` | empty | For `vllm` / `ollama`: server address and model name |
+| `ACTIONS_ALLOW` / `ACTIONS_CONFIRM` / `ACTIONS_BLOCK` | empty | Actions offered (empty = all), extra actions that need a spoken "yes", actions that never run |
+| `ACTIONS_URL_ALLOWLIST` | popular sites | Domains `open_url` may open |
+| `ACTIONS_CONFIRM_TIMEOUT_S` / `ACTIONS_RESULT_TIMEOUT_S` | `15` / `4` | How long a "yes" is awaited; how long the browser has to report a result |
+| `ACTIONS_LOG_PII` | `0` | `1` logs transcripts and typed values in full |
+| `ACTIONS_MAX_NEW_TOKENS` / `ACTIONS_MAX_WORDS` | `128` / `30` | Generation limit; longer requests skip the model |
+| `HF_TOKEN` | empty | Hugging Face token for the gated model |
+
+## HTTPS on your own network
+
+| Variable | Default | What it does |
+|---|---|---|
+| `SSL_CERTFILE` / `SSL_KEYFILE` | empty | Serve https with this certificate. Phones need https for the microphone. `python scripts\setup\make_cert.py` makes a self-signed pair and prints these lines |
+
+Use it with `HOST=0.0.0.0` so other devices on the Wi-Fi can connect. Cloud Run already gives you https; leave these empty there.
+
+## Notifications (Web Push)
+
+| Variable | Default | What it does |
+|---|---|---|
+| `VAPID_SUBJECT` | `mailto:saathi@example.com` | Contact sent to the browsers' push services (a `mailto:` or `https:` URL you control). Set it if you deploy publicly |
+
+Needs the optional `pywebpush` package (in `requirements.txt`). The push keys are created on first use and stored in
+the local database, never in git.
+
+## App and PC actions
+
+| Variable | Default | What it does |
+|---|---|---|
+| `DESKTOP_ACTIONS` | `auto` | `open_app` and `write_in_notepad` (Notepad, Calculator, Paint, File Explorer, Windows Settings). `auto` = on only on Windows with `HOST` = `127.0.0.1`/`localhost`; `1` = on (Windows only); `0` = off. App actions (theme, panels, mute, new chat, voice mode, websites) are always available |
 
 ## Server, storage and security
 

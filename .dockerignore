@@ -24,7 +24,10 @@ CHANGELOG.md
 CONTRIBUTING.md
 
 # fetched at build time by the Dockerfile (scripts/fetch_vendor.py)
-static/vendor/
+frontend/vendor/
 
 # documentation is not needed in the image
 docs/
+
+# the Android app is built separately
+android/

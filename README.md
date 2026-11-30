@@ -20,7 +20,15 @@ paid services.
 - **Local speech models**: Parakeet (English) and Whisper-Hinglish (Hindi) for speech-to-text, and Supertonic-3
   for speech, with 10 voices that speak both languages.
 - **Tools**: weather, live cricket, web search, notes, reminders, and questions about your own documents with citations.
+- **Voice-controlled app and PC actions**: "dark mode on karo", "open settings", "new chat", "mute",
+  "YouTube kholo", and on your own Windows PC "open calculator" or "write in Notepad: …".
+- **Hands-free extras**: "Hey Saathi" wake word, Hindi ⇄ English translate mode, memory, personalities,
+  repeating reminders with phone notifications, timers, lists and a morning brief.
 - **Chat history**: search, pin, rename, regenerate, replay, plus latency details for every turn.
+- **Optional voice actions with FunctionGemma-270M** (on-device): "switch to dark mode", "scroll down",
+  "fill the email field with …", "click save" run as checked actions without Gemini, with confirmation for
+  risky ones and undo. See [docs/actions.md](docs/actions.md).
+- **Native Android app** (`android/`) with reminders that ring from the phone itself.
 - **Installable app (PWA)** for Android and desktop, with an offline page and a phone-friendly layout.
 - **Ready to deploy**: Docker image, optional password login, and a low-cost Google Cloud Run script.
 
@@ -39,6 +47,18 @@ notepad .env       # set GEMINI_API_KEY=...
 
 Use **Chrome or Edge**, click the mic, and allow microphone access. Headphones make interrupting much more reliable.
 
+### Voice actions (optional)
+
+```powershell
+$env:ENABLE_FUNCTION_ACTIONS = "1"; .\run.ps1   # first start downloads FunctionGemma (ONNX, ~800 MB)
+```
+
+Then say "switch to dark mode", "scroll down", "search for rent" or "submit the message form" (it asks for a
+yes first). **Adding an action** takes one entry in `backend/actions/registry.py` and one handler in
+`frontend/js/actions/executor.js`. The base model gets few commands right; make training data with
+`scripts\finetune\generate_dataset.py`, fine-tune with Google's guide, and measure with `scripts\eval\eval_actions.py`.
+Details: [docs/actions.md](docs/actions.md).
+
 ## Documentation
 
 | Guide | What's inside |
@@ -47,16 +67,19 @@ Use **Chrome or Edge**, click the mic, and allow microphone access. Headphones m
 | [Architecture](docs/architecture.md) | How a voice turn flows, the models, project layout, API and WebSocket protocol |
 | [Configuration](docs/configuration.md) | Every `.env` setting, with defaults |
 | [Development](docs/development.md) | Setup details, tests, latency tuning, benchmarks and evaluation |
+| [Voice actions](docs/actions.md) | FunctionGemma actions: how a command is checked and run, adding an action, fine-tuning |
 | [Deployment](docs/deployment.md) | Docker, login and security, and [Google Cloud Run](deploy/cloudrun.md) |
 | [Scripts](scripts/README.md) | Helper scripts: model download, benchmarks, evals, icons |
 
 ## Project structure
 
 ```
-app/            Python backend (FastAPI): voice pipeline, speech-to-text, text-to-speech, Gemini, tools, RAG
-static/         Web app (vanilla JS modules, CSS, PWA manifest, service worker, icons)
-scripts/        Setup, benchmark, evaluation and asset scripts
-tests/          pytest suite (no models or network needed) and evaluation clips
+backend/        Python server (FastAPI): api/ routes, ws/ voice session, agent/ (Gemini, RAG), voice/ (STT, TTS,
+                wake word), actions/ (FunctionGemma), tools/, storage/, services/, core/
+frontend/       Web app: plain JS modules in js/core, voice, chat, panels, features, actions; css/; PWA files
+android/        Native Android app (Kotlin) that talks to your Saathi server
+scripts/        setup/, eval/ and finetune/ helpers
+tests/          pytest suite (no models or network needed), js/ (node:test), eval/ clips
 deploy/         Docker entrypoint and Google Cloud Run deployment
 docs/           Documentation and screenshots
 data/docs/      Your personal documents for Q&A (a sample is included)

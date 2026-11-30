@@ -4,7 +4,7 @@ name: CI
 on:
   push:
     branches: ["**"]
-    tags-ignore: ["v*"]      # release tags are handled by deploy/android workflows
+    tags-ignore: ["v*"]
   pull_request:
 
 permissions:
@@ -35,6 +35,11 @@ jobs:
         run: ruff check .
       - name: Tests (pytest)
         run: pytest -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Tests (browser action lookup, node:test)
+        run: node --test tests/js
 
   docker:
     runs-on: ubuntu-latest

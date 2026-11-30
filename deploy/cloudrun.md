@@ -42,6 +42,9 @@ Prices are Tier 1 (Mumbai is Tier 1). The free tier resets every month, per bill
 **Expected total: about ₹0–20.** Things that would cost more:
 * Leaving many tabs open and active all day (more than ~5 hours a day).
 * Setting `--min-instances 1`. That keeps an instance warm 24×7 at about ₹1,800/month, **don't**.
+  The catch: with 0 instances nothing runs while the app is idle, so reminder notifications (Settings →
+  Notifications) only go out while an instance happens to be awake. For reliable notifications run Saathi on
+  your own always-on PC instead.
 * Forgetting to run the teardown after day 5.
 
 > **Free trial accounts** (the $300 credit): Google doesn't charge your card during the trial unless you click
@@ -87,7 +90,7 @@ At the end it prints `Live at: https://saathi-….run.app`. Open it, sign in, an
 Run the same command again after code changes; it rebuilds and replaces the service.
 
 ### 4. Check it works
-* `https://…/healthz` shows `{"ok": true, "version": "1.0.0"}` (no login needed).
+* `https://…/health` shows `{"ok": true, "version": "1.0.0"}` (no login needed).
 * In a private window, `https://…/api/config` returns 401, which proves the login works.
 * Sign in and type "hello". The first visit after a sleep takes about 15–30 s (cold start: the container starts and
   loads the models); after that, replies come as on your laptop.
@@ -95,6 +98,29 @@ Run the same command again after code changes; it rebuilds and replaces the serv
 * Leave the tab alone for 10 minutes: the banner says **"Paused … to save server cost"**. Click anywhere to reconnect.
 * Add a note, close the tab, wait 20 minutes (the instance stops), reopen it: the note is still there (restored from the bucket).
 * Logs: `gcloud run services logs read saathi --region asia-south1 --limit 50`, or Console → Cloud Run → saathi → Logs.
+
+### Updating after you change the code
+
+Redeploying the same `:latest` tag does **not** pick up new code: the image has to be rebuilt first.
+
+```powershell
+# optional, once: the Currents news key from .env -> Secret Manager
+.\deploy\cloudrun.ps1 set-news-key -Project <PROJECT_ID>
+
+# either: build in Cloud Build and deploy (Artifact Registry)
+.\deploy\cloudrun.ps1 deploy -Project <PROJECT_ID>
+
+# or: build once for Docker Hub + Artifact Registry, then deploy without building again
+gcloud builds submit --config deploy/cloudbuild.dockerhub.yaml --substitutions _DH_USER=<dockerhub-user> .
+.\deploy\cloudrun.ps1 deploy -Project <PROJECT_ID> -SkipBuild
+```
+
+Don't deploy `docker.io/...` images directly: Cloud Run pulls them through `mirror.gcr.io`, which can keep
+serving an old `:latest`. An image that is only on Docker Hub can be copied over without rebuilding:
+
+```powershell
+gcloud builds submit --no-source --config deploy/cloudbuild.copy.yaml --substitutions _DH_USER=<dockerhub-user>
+```
 
 ### 5. Watch the spending
 ```powershell

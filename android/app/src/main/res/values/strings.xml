@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Saathi</string>
+
+    <string name="setup_title">Connect to Saathi</string>
+    <string name="setup_body">Saathi runs on your own server. Enter its address.</string>
+    <string name="setup_hint">http://localhost:8000 or https://…</string>
+    <string name="connect">Connect</string>
+    <string name="setup_empty">Enter the server address first.</string>
+    <string name="setup_checking">Checking…</string>
+    <string name="setup_failed">Couldn\'t reach %1$s. Is the server running, and is this phone on the same Wi-Fi?</string>
+    <string name="setup_tips">USB cable (simplest, works anywhere): on the PC run .\\phone-usb.ps1, then enter http://localhost:8000 here.\n\nHome Wi-Fi: run python scripts\\setup\\make_cert.py on the PC, add its lines and HOST=0.0.0.0 to .env, then enter https://&lt;PC\'s IP&gt;:8000.\n\nCloud Run: paste its https:// address.</string>
+    <string name="trust_title">Trust this server?</string>
+    <string name="trust_body">It uses its own certificate (from make_cert.py). Only trust it if this fingerprint matches the one the script printed on your PC:\n\n%1$s</string>
+    <string name="trust">Trust</string>
+    <string name="cert_changed">The server\'s certificate isn\'t the one you trusted. If you made a new one, use Change server.</string>
+
+    <string name="offline_title">Can\'t reach Saathi</string>
+    <string name="offline_body">The server at %1$s isn\'t answering.</string>
+    <string name="retry">Try again</string>
+    <string name="change_server">Change server</string>
+
+    <string name="channel_reminders">Reminders</string>
+    <string name="reminder_title">⏰ Reminder</string>
+    <string name="snooze">Snooze 10 min</string>
+    <string name="no_app">No app on this phone can open that</string>
+</resources>

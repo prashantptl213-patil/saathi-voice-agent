@@ -27,22 +27,22 @@ ENV HF_HOME=/models/hf MODELS_DIR=/models \
     STT_ENGINE=hybrid TTS_ENGINE=supertonic FILLER_AUDIO=0 \
     DOCS_DIR=/tmp/docs INDEX_DIR=/tmp/index DB_PATH=/tmp/build.db PYTHONUTF8=1
 WORKDIR /build
-COPY app app
-COPY scripts/download_models.py scripts/prune_hf_cache.py scripts/
+COPY backend backend
+COPY scripts/setup/download_models.py scripts/setup/prune_hf_cache.py scripts/setup/
 RUN mkdir -p /models \
  && if [ "$PRELOAD" = "1" ]; then \
-      python scripts/download_models.py \
+      python scripts/setup/download_models.py \
       # the original Whisper weights are only needed for the one-time CTranslate2 conversion
       && rm -rf /models/hf/hub/models--Oriserve--* /models/hf/xet \
       # ...and delete cache blobs no remaining model points to (~290 MB)
-      && python scripts/prune_hf_cache.py /models/hf/hub ; \
+      && python scripts/setup/prune_hf_cache.py /models/hf/hub ; \
     fi
 
 # ---------- 2b. Browser voice-detector files (served from /static/vendor instead of the CDN) ----------
 FROM ${PYTHON_IMAGE} AS vendor
 WORKDIR /build
-COPY scripts/fetch_vendor.py scripts/fetch_vendor.py
-RUN python scripts/fetch_vendor.py
+COPY scripts/setup/fetch_vendor.py scripts/setup/fetch_vendor.py
+RUN python scripts/setup/fetch_vendor.py
 
 # ---------- 3. Runtime ----------
 FROM ${PYTHON_IMAGE} AS runtime
@@ -53,9 +53,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 \
 COPY --from=deps /opt/venv /opt/venv
 COPY --from=models --chown=saathi:saathi /models /models
 WORKDIR /app
-COPY app app
-COPY static static
-COPY --from=vendor /build/static/vendor static/vendor
+COPY backend backend
+COPY frontend frontend
+COPY --from=vendor /build/frontend/vendor frontend/vendor
 COPY data/docs/about-me.md sample/about-me.md
 COPY deploy/entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh && sed -i 's/\r$//' /entrypoint.sh
@@ -70,4 +70,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD python -c "import os,urllib.request;urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\",\"8080\")}/healthz',timeout=4)" || exit 1
 # entrypoint fixes /data ownership (hosting disks are often mounted as root), then drops to the non-root user
 ENTRYPOINT ["/entrypoint.sh"]
-CMD ["python", "-m", "app.main"]
+CMD ["python", "-m", "backend.main"]

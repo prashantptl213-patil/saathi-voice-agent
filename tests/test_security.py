@@ -9,9 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fastapi.testclient import TestClient  # noqa: E402
 from starlette.websockets import WebSocketDisconnect  # noqa: E402
 
-from app import security  # noqa: E402
-from app.config import settings  # noqa: E402
-from app.main import app  # noqa: E402
+from backend.core import security  # noqa: E402
+from backend.core.config import settings  # noqa: E402
+from backend.main import app  # noqa: E402
 
 
 @pytest.fixture
@@ -31,6 +31,7 @@ def test_open_when_no_password(monkeypatch):
 
 def test_requires_login(locked):
     assert locked.get("/healthz").status_code == 200          # public probe
+    assert locked.get("/health").status_code == 200           # the same, for Cloud Run
     assert locked.get("/api/config").status_code == 401        # API -> 401 JSON
     r = locked.get("/")
     assert r.status_code == 303 and r.headers["location"] == "/login"

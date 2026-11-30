@@ -9,11 +9,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import __version__, pwa  # noqa: E402
-from app.config import settings  # noqa: E402
-from app.main import app  # noqa: E402
+from backend import __version__  # noqa: E402
+from backend.api import pwa
+from backend.core.config import settings  # noqa: E402
+from backend.main import app  # noqa: E402
 
-STATIC = Path(__file__).resolve().parent.parent / "static"
+STATIC = Path(__file__).resolve().parent.parent / "frontend"
 
 
 @pytest.fixture
@@ -35,7 +36,7 @@ def test_manifest_fields_and_icons(client):
     m = r.json()
     assert m["id"] == "/" and m["scope"] == "/" and m["start_url"].startswith("/")
     assert m["display"] == "standalone" and m["short_name"] == "Saathi" and m["lang"] == "en-IN"
-    assert m["theme_color"] == m["background_color"] == "#0f1115"
+    assert m["theme_color"] == m["background_color"] == "#F8F7F4"
     by_purpose = {}
     for icon in m["icons"]:
         assert (STATIC / icon["src"].removeprefix("/static/")).exists(), icon["src"]
@@ -84,3 +85,18 @@ def test_cache_headers(client):
     if pwa.vendor_ready():
         r = client.get("/static/vendor/ort/ort-wasm-simd-threaded.wasm")
         assert r.headers["content-type"] == "application/wasm" and "immutable" in r.headers["cache-control"]
+
+
+def test_every_local_url_in_index_html_exists():
+    import re
+
+    html = (STATIC / "index.html").read_text(encoding="utf-8")
+    for url in re.findall(r'(?:src|href)="(/static/[^"]+)"', html):
+        assert (STATIC / url.removeprefix("/static/")).exists(), url
+    assert "/frontend/" not in html   # files are served under /static/
+
+
+def test_logo_svg_is_valid_xml():
+    import xml.dom.minidom
+
+    xml.dom.minidom.parse(str(STATIC / "icons" / "logo.svg"))   # a "--" inside a comment breaks the image

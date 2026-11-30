@@ -25,13 +25,16 @@ service-account*.json
 # --- runtime data (personal) ---
 data/index/
 data/*.db
+backend/data/
 data/*.db-*
 data/voice_check/
+data/notepad/
+data/certs/
 data/docs/*
 !data/docs/about-me.md
 
 # --- downloaded browser assets (scripts/fetch_vendor.py) ---
-static/vendor/
+frontend/vendor/
 
 # --- model caches (GBs) ---
 data/models/
@@ -43,7 +46,7 @@ hf_cache/
 *.apk
 *.aab
 *.idx
-android/
+android/app/build/
 twa/
 mobile/android/app/build/
 mobile/node_modules/
@@ -57,3 +60,4 @@ backup-*/
 # --- OS / editors ---
 .DS_Store
 Thumbs.db
+data/finetune/

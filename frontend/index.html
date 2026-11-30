@@ -1,0 +1,384 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>Saathi</title>
+  <meta name="description" content="Saathi: a voice assistant for English, Hindi and Hinglish." />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#111417" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#F8F7F4" media="(prefers-color-scheme: light)" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Saathi" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/static/icons/favicon-32.png" sizes="32x32" type="image/png" />
+  <link rel="icon" href="/static/icons/logo.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png" />
+  <script>
+    // apply the saved theme before first paint (no flash)
+    try { const t = JSON.parse(localStorage.getItem("saathi.prefs") || "{}").theme; if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (_) {}
+  </script>
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <!-- Silero VAD in the browser (open source, runs locally via WASM) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.wasm.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@ricky0123/vad-web@0.0.29/dist/bundle.min.js"></script>
+</head>
+<body>
+  <div class="app" id="app">
+    <!-- ============ left sidebar: conversations ============ -->
+    <aside class="sidebar" id="sidebar" aria-label="Conversations">
+      <div class="brand">
+        <button class="icon-btn" id="sbCollapse" type="button" aria-label="Collapse sidebar" title="Collapse sidebar"><svg class="i"><use href="#i-menu"/></svg></button>
+        <span class="brand-mark" aria-hidden="true">सा</span>
+        <b class="brand-name">Saathi</b>
+        <span class="brand-badge">Voice Companion</span>
+      </div>
+      <div class="sb-top">
+        <button class="btn btn-new primary" id="newChat" type="button"><svg class="i"><use href="#i-plus"/></svg>New conversation</button>
+      </div>
+      <div class="sb-search"><input id="convSearch" type="search" placeholder="Search chats" aria-label="Search conversations" autocomplete="off" /></div>
+      <nav class="conv-list" id="convList" aria-label="Conversation list"></nav>
+      <div class="sb-foot">
+        <label class="sr-only" for="langMode">Speech language</label>
+        <select class="lang-select" id="langMode" title="Speech language">
+          <option value="auto">Auto · EN + हिंदी</option>
+          <option value="en">English</option>
+          <option value="hi">Hinglish / हिंदी</option>
+        </select>
+        <button type="button" class="linkish" id="prefsLink">Preferences</button>
+        <button type="button" class="linkish" id="installBtn" hidden>Install app</button>
+        <form method="post" action="/logout" id="logoutForm" hidden><button type="submit" class="linkish">Log out</button></form>
+        <span id="sbUser" hidden></span><span id="appVersion" hidden>local · free</span>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim" hidden></div>
+
+    <!-- ============ center ============ -->
+    <main class="main" id="main">
+      <header class="header">
+        <button class="icon-btn" id="sbOpen" type="button" aria-label="Open sidebar" title="Conversations"><svg class="i"><use href="#i-menu"/></svg></button>
+        <div class="who">
+          <span class="avatar" aria-hidden="true" id="avatarLetter">S</span>
+          <div class="who-text">
+            <h1 id="chatTitle" title="New chat">New chat</h1>
+            <div class="conn"><i class="dot wait" id="connDot"></i><span id="connText">Connecting…</span>
+              <span class="conn-extra"><span class="sep" aria-hidden="true">·</span><span id="assistantName">Saathi</span>
+              <span class="sep" aria-hidden="true">·</span><span class="model" id="modelBadge" title="Gemini model">…</span></span></div>
+          </div>
+          <button class="icon-btn more" id="chatMenuBtn" type="button" aria-label="Chat options" title="Chat options" aria-haspopup="menu" aria-expanded="false"><svg class="i"><use href="#i-more"/></svg></button>
+        </div>
+        <div class="spacer"></div>
+        <!-- theme, voice mode and the panel are in the More menu; these stay for the code that drives them -->
+        <button class="icon-btn" id="themeBtn" type="button" aria-label="Toggle dark mode" title="Theme" hidden><svg class="i"><use href="#i-moon"/></svg></button>
+        <button class="wake-toggle" id="wakeToggle" type="button" role="switch" aria-checked="false"
+                title="When on, Saathi only answers after “Hey Saathi”">
+          <span class="wt-track" aria-hidden="true"><span class="wt-knob"></span></span><span class="wt-label">Hey Saathi</span>
+        </button>
+        <button class="icon-btn" id="voiceModeBtn" type="button" aria-label="Open voice mode" title="Voice mode" hidden><svg class="i"><use href="#i-wave"/></svg></button>
+        <button class="icon-btn" id="drawerBtn" type="button" aria-label="Open panel: timers, lists and notes, docs, settings" aria-expanded="false" title="Panel" hidden><svg class="i"><use href="#i-panel"/></svg></button>
+        <button class="more-btn" id="moreBtn" type="button" aria-haspopup="menu" aria-expanded="false">More <svg class="i" aria-hidden="true"><use href="#i-menu"/></svg></button>
+      </header>
+      <div class="banner" id="banner" role="status" hidden></div>
+
+      <section class="messages" id="messages" aria-label="Conversation">
+        <div class="empty" id="empty">
+          <article class="msg assistant welcome">
+            <div class="avatar" aria-hidden="true">S</div>
+            <div class="body"><div class="bubble"><div class="md"><p><span id="greeting">Namaste</span>! Main Saathi hoon. How can I help
+              you today: set a timer, update a list, jot a quick note, or just chat?</p></div></div></div>
+          </article>
+          <div class="suggest" id="suggest" hidden></div>
+        </div>
+        <div class="msg-inner" id="msgInner">
+          <div class="top-sentinel" id="topSentinel"></div>
+          <div class="loading-older" id="loadingOlder" hidden>Loading earlier messages…</div>
+          <div id="msgList" role="log" aria-live="polite" aria-relevant="additions"></div>
+        </div>
+      </section>
+      <button class="new-msgs" id="newMsgs" type="button" hidden>↓ New messages</button>
+      <div class="timers" id="timers" aria-label="Running timers" hidden></div>
+
+      <footer class="composer-wrap">
+        <div class="translate-bar" id="translateBar" role="status" hidden>
+          <span class="tb-ico" aria-hidden="true">🌐</span><b>Translate mode</b>
+          <label class="sr-only" for="translateTarget">Translate</label>
+          <select id="translateTarget">
+            <option value="auto">Hindi ⇄ English</option><option value="en">Into English</option><option value="hi">Into Hindi</option>
+          </select>
+          <button class="btn small" id="translateExit" type="button">Exit</button>
+        </div>
+        <div class="status-pill" id="statusPill" data-state="idle">
+          <i class="sp-dot" aria-hidden="true"></i><span class="sp-state" id="spState">Ready</span>
+          <span class="caption" id="caption" aria-live="polite"></span>
+        </div>
+        <div class="quick-chips" id="quickChips" role="group" aria-label="Quick actions">
+          <button type="button" data-say="5 minute ka chai timer lagao">5 min chai timer</button>
+          <button type="button" data-open="personal">Add groceries</button>
+          <button type="button" data-open="personal" data-focus="noteText">Quick note</button>
+          <button type="button" data-say="Bengaluru ka mausam kaisa hai?">Bengaluru weather</button>
+          <button type="button" data-say="Good morning, brief me">Brief me</button>
+        </div>
+        <form class="composer" id="composer" autocomplete="off">
+          <button class="icon-btn" id="attachBtn" type="button" aria-label="Attach file to your documents" title="Add to documents"><svg class="i"><use href="#i-clip"/></svg></button>
+          <input type="file" id="attachInput" multiple accept=".pdf,.docx,.txt,.md,.csv,.json" hidden />
+          <label class="sr-only" for="input">Message</label>
+          <textarea id="input" rows="1" placeholder="Ask Saathi in Hinglish, Hindi, or English…" enterkeyhint="send"></textarea>
+          <div class="voice-ctl">
+            <div class="mode-toggle" role="radiogroup" aria-label="Microphone mode">
+              <button type="button" role="radio" data-mode="handsfree" aria-checked="true" title="Hands-free: just talk">Hands-free</button>
+              <button type="button" role="radio" data-mode="ptt" aria-checked="false" title="Hold the mic or Space to talk">Push-to-talk</button>
+            </div>
+            <button class="icon-btn" id="muteBtn" type="button" aria-pressed="false" aria-label="Mute voice replies" title="Mute voice (text-only replies)"><svg class="i"><use href="#i-speaker"/></svg></button>
+            <button class="mic" id="micBtn" type="button" data-state="idle" aria-label="Start listening" title="Microphone"><svg class="i"><use href="#i-mic"/></svg></button>
+          </div>
+          <button class="send" id="sendBtn" type="submit" aria-label="Send message" disabled><svg class="i"><use href="#i-up"/></svg></button>
+        </form>
+        <div class="hint-row">Saathi can make mistakes; check important info. <button type="button" class="linkish" id="shortcutsLink">Keyboard shortcuts</button></div>
+      </footer>
+    </main>
+
+    <!-- ============ right drawer ============ -->
+    <aside class="drawer" id="drawer" role="complementary" aria-label="Panel" hidden>
+      <div class="drawer-head">
+        <h2 id="drawerTitle">Panel</h2>
+        <button class="icon-btn" id="drawerClose" type="button" aria-label="Close panel"><svg class="i"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Panel sections">
+        <button class="tab" role="tab" id="tab-timers" aria-controls="panel-timers" aria-selected="true" data-tab="timers">Timers</button>
+        <button class="tab" role="tab" id="tab-personal" aria-controls="panel-personal" aria-selected="false" data-tab="personal">Lists &amp; Notes</button>
+        <button class="tab" role="tab" id="tab-docs" aria-controls="panel-docs" aria-selected="false" data-tab="docs">Docs</button>
+        <button class="tab" role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" data-tab="settings">Settings</button>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-timers" aria-labelledby="tab-timers">
+        <section class="card-sec" aria-labelledby="timerHead">
+          <div class="sec-head"><h3 id="timerHead">Timers <span class="count" id="timerCount"></span></h3></div>
+          <div class="quick-timers" role="group" aria-label="Start a timer">
+            <button class="btn small" type="button" data-min="1">1 min</button>
+            <button class="btn small" type="button" data-min="5">5 min</button>
+            <button class="btn small" type="button" data-min="10">10 min</button>
+            <button class="btn small" type="button" data-min="15">15 min</button>
+            <button class="btn small" type="button" data-min="30">30 min</button>
+          </div>
+          <ul class="list" id="timerList"></ul>
+          <p class="hint">Or say “5 minute ka timer lagao”. Timers keep running if you reload the page.</p>
+        </section>
+        <section class="card-sec" aria-labelledby="remHead">
+          <div class="sec-head"><h3 id="remHead">Reminders <span class="count" id="reminderCount"></span></h3></div>
+          <form class="add-form" id="reminderForm" autocomplete="off">
+            <label class="sr-only" for="reminderText">Reminder</label>
+            <input id="reminderText" type="text" maxlength="500" placeholder="Remind me to…" required />
+            <div class="form-row">
+              <label class="sr-only" for="reminderDue">When</label>
+              <input id="reminderDue" type="datetime-local" required />
+              <label class="sr-only" for="reminderRepeat">Repeat</label>
+              <select id="reminderRepeat" title="Repeat">
+                <option value="">Once</option><option value="daily">Daily</option><option value="weekdays">Weekdays</option>
+                <option value="weekly">Weekly</option><option value="monthly">Monthly</option>
+              </select>
+              <button class="btn primary small" type="submit"><svg class="i"><use href="#i-plus"/></svg>Add</button>
+            </div>
+          </form>
+          <ul class="list" id="reminderList"></ul>
+          <p class="hint" id="reminderHint">Reminders ring in Saathi while it's open. To get them when it's closed, turn on notifications in Settings.</p>
+        </section>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-personal" aria-labelledby="tab-personal" hidden>
+        <section class="card-sec" aria-labelledby="listHead">
+          <div class="sec-head"><h3 id="listHead">Lists</h3></div>
+          <form class="add-form inline-form" id="listForm" autocomplete="off">
+            <label class="sr-only" for="listName">New list</label>
+            <input id="listName" type="text" maxlength="40" placeholder="New list, e.g. Groceries or Packing" />
+            <button class="btn primary small" type="submit"><svg class="i"><use href="#i-plus"/></svg>Create</button>
+          </form>
+          <div id="listsBox"></div>
+          <p class="hint">You can also say “add bread and eggs to my shopping list” or “what's on my to-do list?”.</p>
+        </section>
+        <section class="card-sec" aria-labelledby="noteHead">
+          <div class="sec-head"><h3 id="noteHead">Notes <span class="count" id="noteCount"></span></h3></div>
+          <form class="add-form" id="noteForm" autocomplete="off">
+            <label class="sr-only" for="noteText">New note</label>
+            <textarea id="noteText" rows="2" maxlength="4000" placeholder="Write a note…"></textarea>
+            <div class="form-row"><span class="hint">Ctrl+Enter to save</span><button class="btn primary small" type="submit"><svg class="i"><use href="#i-plus"/></svg>Save note</button></div>
+          </form>
+          <label class="sr-only" for="noteSearch">Search notes</label>
+          <input class="search-input" id="noteSearch" type="search" placeholder="Search notes" />
+          <ul class="list" id="noteList"></ul>
+          <p class="hint">You can also say “remind me in 10 minutes to call mom” or “ek note save karo…”</p>
+        </section>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-docs" aria-labelledby="tab-docs" hidden>
+        <label class="drop" id="drop" tabindex="0">
+          <input type="file" id="fileInput" multiple accept=".pdf,.docx,.txt,.md,.csv,.json" hidden />
+          <strong id="dropTitle">Drop files or click to upload</strong>
+          <span>PDF, DOCX, TXT, MD, CSV, JSON — indexed locally for “search my documents”</span>
+        </label>
+        <ul class="list" id="docList"></ul>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden>
+        <section class="card-sec"><h3>Personality &amp; memory</h3>
+          <label class="field"><span>Personality</span>
+            <select id="persona">
+              <option value="friendly">Friendly (default)</option>
+              <option value="professional">Professional</option>
+              <option value="funny">Funny</option>
+              <option value="didi">Didi — a caring elder sister</option>
+              <option value="teacher">Patient teacher</option>
+            </select></label>
+          <label class="check"><input type="checkbox" id="memoryOn" /> Use what Saathi remembers about me</label>
+          <form class="inline-form" id="memoryForm" autocomplete="off">
+            <label class="sr-only" for="memoryText">Something to remember</label>
+            <input id="memoryText" type="text" maxlength="300" placeholder="e.g. I'm vegetarian" />
+            <button class="btn small" type="submit">Remember</button>
+          </form>
+          <ul class="list" id="memoryList"></ul>
+          <p class="hint">Or say “remember that my sister's birthday is 12 March” / “forget that…”. Memories stay on your Saathi server.</p>
+        </section>
+        <section class="card-sec"><h3>Notifications</h3>
+          <p class="hint" id="pushStatus">Get reminders as phone or desktop notifications when Saathi isn't open.</p>
+          <div class="form-row push-row">
+            <button class="btn primary small" id="pushToggle" type="button">Turn on notifications</button>
+            <button class="btn small" id="pushTest" type="button" hidden>Send a test</button>
+          </div>
+          <p class="hint">Your Saathi server sends them, so it must be running (on your PC: while <code>run.ps1</code> runs).</p>
+          <button class="btn small" id="appServer" type="button" hidden>Change server (Android app)</button>
+        </section>
+        <section class="card-sec"><h3>Voice</h3>
+        <label class="field"><span>English voice</span>
+          <div class="row"><select id="voiceEn"></select><button class="btn small" type="button" data-preview="en">▶ Preview</button></div></label>
+        <label class="field"><span>Hindi voice</span>
+          <div class="row"><select id="voiceHi"></select><button class="btn small" type="button" data-preview="hi">▶ Preview</button></div></label>
+        <label class="field"><span>Speed <small id="speedVal"></small></span><input type="range" id="speed" min="0.7" max="1.4" step="0.05" /></label>
+        <label class="check"><input type="checkbox" id="muteSetting" /> Mute voice (text-only replies)</label>
+        <label class="check"><input type="checkbox" id="soundCues" /> Sound cues (a soft tone when listening starts and stops, and for reminders)</label>
+        <label class="check"><input type="checkbox" id="wakeWord" /> Wake word: with the mic on, only answer after “Hey Saathi”</label>
+        <p class="hint">Say “Hey Saathi, …” (or “Saathi, …”). For a few seconds after a reply you can carry on without it.
+          Each phrase is checked by your Saathi server's speech-to-text and dropped unless it is for Saathi. Works while
+          this page is open and the mic is on.</p>
+
+        </section><section class="card-sec"><h3>Listening</h3>
+        <label class="field"><span>Language mode</span>
+          <select id="langModeSetting"><option value="auto">Auto (English ⇄ Hindi/Hinglish)</option><option value="en">English</option><option value="hi">Hindi / Hinglish</option></select></label>
+        <label class="field"><span>VAD sensitivity <small id="vadPosVal"></small></span>
+          <input type="range" id="vadPos" min="0.2" max="0.9" step="0.05" aria-describedby="vadHint" />
+          <small id="vadHint">Higher = needs louder/clearer speech (fewer false triggers)</small>
+          <small id="vadAuto" hidden></small></label>
+        <label class="check"><input type="checkbox" id="vadAdaptive" /> Raise it automatically in a noisy room</label>
+        <label class="field"><span>Silence to end a turn <small id="vadSilenceVal"></small></span><input type="range" id="vadSilence" min="250" max="1500" step="50" /></label>
+        <label class="field"><span>Ignore speech shorter than <small id="vadMinVal"></small></span><input type="range" id="vadMin" min="100" max="800" step="50" /></label>
+        <label class="check"><input type="checkbox" id="bargeIn" /> Allow interrupting the assistant (barge-in)</label>
+        <label class="check"><input type="checkbox" id="echoGuard" /> Echo guard: need clearer speech to interrupt when no headphones are detected</label>
+        <label class="field"><span>Speech-to-text engine</span><select id="sttEngine"></select></label>
+
+        </section><section class="card-sec"><h3>Model</h3>
+        <label class="field"><span>Gemini model</span><select id="model"></select></label>
+        <label class="field"><span>Thinking level</span><select id="thinking"></select></label>
+
+        </section><section class="card-sec"><h3>Appearance &amp; data</h3>
+        <label class="field"><span>Theme</span><select id="theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        <div class="form-row">
+          <button class="btn" type="button" id="resetSettings">Reset settings to defaults</button>
+          <button class="btn danger" type="button" id="clearData">Clear all data…</button>
+        </div>
+        <p class="hint" id="healthInfo"></p>
+        </section>
+        <section class="card-sec">
+          <details id="latDetails">
+            <summary><h3>Latency</h3></summary>
+            <p class="hint">Per turn, ms. <b>e2e</b> = you stop speaking → first audio (includes the VAD silence wait).</p>
+            <div class="legend" id="latLegend"></div>
+            <div id="latList"><p class="hint">No turns yet.</p></div>
+          </details>
+        </section>
+      </div>
+    </aside>
+  </div>
+
+  <!-- ============ full-screen voice mode ============ -->
+  <div class="voice-overlay" id="voiceOverlay" role="dialog" aria-modal="true" aria-label="Voice mode" hidden>
+    <div class="vo-state" id="voState">Idle</div>
+    <div class="orb" id="orb" data-state="idle" aria-hidden="true"></div>
+    <div class="vo-caption" id="voCaption" aria-live="polite"></div>
+    <div class="vo-buttons">
+      <button type="button" id="voMic" class="primary" aria-label="Start or stop listening"><svg class="i"><use href="#i-mic"/></svg></button>
+      <button type="button" id="voStop" class="stop" aria-label="Stop speaking" hidden><svg class="i"><use href="#i-stop"/></svg></button>
+      <button type="button" id="voClose" aria-label="Close voice mode"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts" aria-live="assertive"></div>
+
+  <!-- icon sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+    <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l5 6M22 9l-5 6"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5"/></symbol>
+    <symbol id="i-up-thumb" viewBox="0 0 24 24"><path d="M7 11v9H4v-9zM7 11l4-7a2 2 0 0 1 3 1.7V10h5a2 2 0 0 1 2 2.3l-1.2 6A2 2 0 0 1 17.8 20H7"/></symbol>
+    <symbol id="i-down-thumb" viewBox="0 0 24 24"><path d="M17 13V4h3v9zM17 13l-4 7a2 2 0 0 1-3-1.7V14H5a2 2 0 0 1-2-2.3l1.2-6A2 2 0 0 1 6.2 4H17"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"/></symbol>
+    <symbol id="i-unpin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8M4 4l16 16"/></symbol>
+  </svg>
+
+  <!-- confirm / input dialog (frontend/js/core/ui.js) -->
+  <dialog class="ask" id="askDialog" aria-labelledby="askTitle"><form method="dialog" class="ask-body"></form></dialog>
+
+  <!-- keyboard shortcuts ("?") -->
+  <dialog class="ask" id="shortcutsDialog" aria-labelledby="scTitle">
+    <div class="ask-body">
+      <h2 id="scTitle">Keyboard shortcuts</h2>
+      <dl class="shortcuts">
+        <dt><kbd>Enter</kbd></dt><dd>Send message</dd>
+        <dt><kbd>Shift</kbd> + <kbd>Enter</kbd></dt><dd>New line</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Stop the reply, close a panel</dd>
+        <dt><kbd>Space</kbd> (hold)</dt><dd>Talk, in push-to-talk mode</dd>
+        <dt><kbd>Ctrl</kbd> + <kbd>K</kbd></dt><dd>Search chats</dd>
+        <dt><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>N</kbd></dt><dd>New chat</dd>
+        <dt><kbd>/</kbd></dt><dd>Type a message</dd>
+        <dt><kbd>?</kbd></dt><dd>This list</dd>
+        <dt>Message ⋯ / Edit</dt><dd><kbd>Ctrl</kbd> + <kbd>Enter</kbd> saves, <kbd>Esc</kbd> cancels</dd>
+      </dl>
+      <div class="ask-actions"><button type="button" class="btn primary" id="shortcutsClose">Done</button></div>
+    </div>
+  </dialog>
+
+  <!-- microphone permission: first-run explainer and "blocked" help (frontend/js/features/pwa.js) -->
+  <dialog class="perm" id="permDialog" aria-labelledby="permTitle">
+    <div class="perm-body">
+      <img src="/static/icons/icon-192.png" alt="" width="64" height="64" />
+      <h2 id="permTitle">Talk to Saathi</h2>
+      <p id="permText"></p>
+      <ol id="permSteps" hidden></ol>
+      <div class="perm-actions">
+        <button type="button" class="btn" id="permLater">Not now</button>
+        <button type="button" class="btn primary" id="permAllow">Allow microphone</button>
+      </div>
+    </div>
+  </dialog>
+
+  <script type="module" src="/static/js/main.js"></script>
+</body>
+</html>
