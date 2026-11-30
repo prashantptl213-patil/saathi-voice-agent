@@ -99,6 +99,22 @@ Run the same command again after code changes; it rebuilds and replaces the serv
 * Add a note, close the tab, wait 20 minutes (the instance stops), reopen it: the note is still there (restored from the bucket).
 * Logs: `gcloud run services logs read saathi --region asia-south1 --limit 50`, or Console → Cloud Run → saathi → Logs.
 
+### Updating after you change the code
+
+Redeploying the same `:latest` tag does **not** pick up new code: the image has to be rebuilt first.
+
+```powershell
+# optional, once: the Currents news key from .env -> Secret Manager
+.\deploy\cloudrun.ps1 set-news-key -Project <PROJECT_ID>
+
+# either: build in Cloud Build and deploy (Artifact Registry)
+.\deploy\cloudrun.ps1 deploy -Project <PROJECT_ID>
+
+# or: rebuild the Docker Hub image, then deploy that image
+gcloud builds submit --config deploy/cloudbuild.dockerhub.yaml --substitutions _DH_USER=<dockerhub-user> .
+.\deploy\cloudrun.ps1 deploy -Project <PROJECT_ID> -FromImage docker.io/<dockerhub-user>/saathi:latest
+```
+
 ### 5. Watch the spending
 ```powershell
 .\deploy\cloudrun.ps1 status -Project PROJECT_ID
