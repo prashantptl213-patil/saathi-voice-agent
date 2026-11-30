@@ -16,4 +16,8 @@ class AppBridge(private val activity: MainActivity) {
 
     @JavascriptInterface
     fun version(): String = BuildConfig.VERSION_NAME
+
+    /** "open calculator": true if an app opened (Apps.kt). */
+    @JavascriptInterface
+    fun openApp(key: String, pkg: String, name: String): Boolean = Apps.open(activity, key, pkg, name)
 }

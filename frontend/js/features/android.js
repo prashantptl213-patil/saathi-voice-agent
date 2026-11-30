@@ -9,6 +9,11 @@ export function remindersChanged() {
   try { bridge()?.remindersChanged(); } catch { /* old app version */ }
 }
 
+/** Open a phone app from the Saathi Android app. True if it opened (false: not installed, or not in the app). */
+export function openApp({ key, pkg, name }) {
+  try { return !!bridge()?.openApp(key || "", pkg || "", name || ""); } catch { return false; }   // old app: no openApp
+}
+
 export function changeServer() {
   try { bridge()?.changeServer(); } catch { /* old app version */ }
 }

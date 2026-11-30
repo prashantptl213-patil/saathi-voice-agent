@@ -31,6 +31,8 @@ TRIGGER = re.compile("|".join([
     r"\bko .*\d.* (?:bhejo|bhej do|de do|dedo|pay karo|transfer karo|send karo)$",      # rahul ko 500 bhejo
     r"\b(?:ka|ki|ke liye|tak ka) (?:rasta|raasta|route|directions?|map)\b",            # koramangala ka rasta
     r"\ble chal(?:o)?$",
+    _LEAD + r"(?:open|launch) \S",                                                    # open calculator / open swiggy app
+    r"\b(?:kholo|khol do|kholna|open karo|open kar do|chalu karo|start karo|chalao)$",  # whatsapp kholo
     rf"\b(?:ke liye|tak) (?:ek |an? )?(?:{_RIDE})\b",
 ]), re.I)
 

@@ -63,6 +63,14 @@
     {"text": "calendar mein kal shaam 6 baje party add karo", "action": "calendar.add", "target": "Party", "when": {"dayOffset": 1, "hour": 18}, "device": true},
     {"text": "add mom's birthday on 3 dec to calendar", "action": "calendar.add", "target": "Mom's Birthday", "when": {"dayOffset": 7, "allDay": true}, "device": true},
 
+    {"text": "open calculator", "action": "app.open", "target": "Calculator", "params": {"key": "calculator"}, "device": true},
+    {"text": "WhatsApp kholo", "action": "app.open", "target": "WhatsApp", "params": {"pkg": "com.whatsapp"}, "device": true},
+    {"text": "open the camera", "action": "app.open", "target": "Camera", "params": {"key": "camera"}, "device": true},
+    {"text": "launch YouTube", "action": "app.open", "target": "YouTube", "device": true},
+    {"text": "open phone settings", "action": "app.open", "target": "Phone settings", "params": {"key": "phone_settings"}, "device": true},
+    {"text": "open Cred app", "action": "app.open", "target": "Cred", "params": {"key": null, "pkg": ""}, "device": true},
+    {"text": "swiggy chalu karo", "action": "app.open", "target": "Swiggy", "device": true},
+    {"text": "start a new chat", "action": null},
     {"text": "copy that", "action": "copy", "target": "last_reply", "device": true},
     {"text": "share this", "action": "share", "target": "last_reply", "device": true},
 

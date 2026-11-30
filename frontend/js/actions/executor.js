@@ -4,6 +4,7 @@
 // run(name, args) -> { status: "ok" | "error" | "ambiguous" | "not_found", detail?, options?, text?, count? }
 // App-specific behaviour (theme, panels, search box...) comes from hooks passed to configure().
 // Adding an action = a registry entry on the server + one handler below.
+import * as android from "../features/android.js";
 import * as timers from "../features/timers.js";
 import * as contacts from "./contacts.js";
 import * as device from "./device.js";
@@ -285,8 +286,14 @@ const HANDLERS = {
   async parse_intent({ text, lang }) {
     const r = parse(text, { contacts: { get: () => null, names: contacts.book().names } });
     if (!r || !DEVICE.has(r.action)) return notFound();
+    const ready = device.resolve(r);
+    let opened = null;
+    if (r.action === "app.open") {
+      if (ready.platform === "desktop" && !ready.url) return notFound();   // a phone app: Saathi on a PC may open its own
+      if (android.inApp) opened = android.openApp({ ...r.params, name: r.target });
+    }
     const copied = r.action === "copy" ? !!(await hooks.copyLastReply?.()) : false;
-    return ok({ intent: r, reply: device.reply(device.resolve(r), lang, { copied }) });
+    return ok({ intent: r, reply: device.reply(ready, lang, { copied, opened }) });
   },
 };
 

@@ -32,6 +32,7 @@ export function resolve(intent, plat = link.platform(), ua = navigator.userAgent
       break;
     case "navigate": i.url = link.mapsUrl(i.target, plat, ua); break;
     case "ride": i.url = link.rideUrl(p.app || "uber", p.destination, plat, ua); break;
+    case "app.open": i.url = link.appUrl(p, plat, ua); break;
     default: i.url = i.fallbackUrl || null;
   }
   i.status = missing(i) ? "needs_input" : "ready";
@@ -49,7 +50,7 @@ export { whenText };
 const RIDE_NAME = { uber: "Uber", ola: "Ola", rapido: "Rapido" };
 
 /** What Saathi says (our own TTS speaks it). lang "hi" -> Hindi in Devanagari. */
-export function reply(i, lang = "en", { copied = false } = {}) {
+export function reply(i, lang = "en", { copied = false, opened = null } = {}) {
   const hi = lang === "hi", name = who(i), p = i.params || {}, need = missing(i);
   const ask = { phone: hi ? `${name} का नंबर एक बार कार्ड में डाल दीजिए, मैं याद रखूँगी।` : `I don't have ${name}'s number yet. Add it on the card once and I'll remember it.`,
     email: hi ? `${name} का ईमेल एक बार कार्ड में डाल दीजिए।` : `Add ${name}'s email on the card once and I'll remember it.`,
@@ -75,6 +76,14 @@ export function reply(i, lang = "en", { copied = false } = {}) {
         : `To pay ${amt}to ${name}: ${how} Check your UPI app to see whether it went through.`;
     }
     case "calendar.add": return hi ? `"${i.target}" ${whenText(p)} के लिए तैयार है, Add to calendar दबाइए।` : `"${i.target}" on ${whenText(p)} is ready. Tap Add to calendar.`;
+    case "app.open":
+      if (opened === true) return hi ? `${i.target} खोल रही हूँ।` : `Opening ${i.target}.`;
+      if (opened === false) return hi ? `इस फ़ोन पर ${i.target} नहीं मिला।` : `I couldn't find ${i.target} on this phone.`;
+      if (i.platform === "desktop") {
+        return i.url ? (hi ? `${i.target} खोलने के लिए Open दबाइए।` : `Tap Open for ${i.target} on the web.`)
+          : (hi ? `${i.target} फ़ोन का ऐप है, इसे फ़ोन पर Saathi से खुलवाइए।` : `${i.target} is a phone app. Ask me on your phone and I'll open it there.`);
+      }
+      return hi ? `${i.target} खोलने के लिए Open दबाइए।` : `Tap Open to start ${i.target}.`;
     case "copy": return copied ? (hi ? "कॉपी हो गया।" : "Copied.") : (hi ? "कॉपी करने के लिए Copy दबाइए।" : "Tap Copy to copy it.");
     case "share": return hi ? "शेयर करने के लिए Share दबाइए।" : "Tap Share to send it.";
     default: return hi ? "हो गया।" : "Done.";

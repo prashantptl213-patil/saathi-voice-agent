@@ -12,7 +12,8 @@
 import * as link from "./handoff.js";
 
 /** Actions that hand off to another app or the system (the rest are Saathi's own: timers, lists, notes...). */
-export const DEVICE = new Set(["call", "sms", "whatsapp", "email", "navigate", "ride", "pay", "calendar.add", "copy", "share"]);
+export const DEVICE = new Set(["call", "sms", "whatsapp", "email", "navigate", "ride", "pay", "calendar.add", "copy", "share",
+  "app.open"]);
 
 const result = (action, target, params = {}, fallbackUrl = null, status = "ready") => ({ action, target, params, fallbackUrl, status });
 
@@ -233,7 +234,7 @@ const RULES = [
     let m = t.match(new RegExp(`^(.+?)\\s+ko\\s+(${MSG})(?:\\s+(?:pe|par|pr))?(?:\\s+(?:message|msg))?(?:\\s*(?:karo|kar do|bhejo|bhej do|send karo|likho|bolo|batao))?(?:\\s+(?:ki|ke|that|saying)\\s+(.+))?$`, "i"));
     if (m && m[1].split(" ").length <= 3) return messageIntent(m[2], person(m[1]), m[3] || "", o);
     m = t.match(new RegExp(`^(?:send\\s+(?:an?\\s+)?)?(${MSG})(?:\\s+message)?\\s+(?:to\\s+)?(.+)$`, "i"));
-    if (!m) return null;
+    if (!m || /^(?:kholo|khol do|kholna|open(?: karo| kar do)?|chalu karo|start karo|chalao|app)$/i.test(m[2])) return null;   // "WhatsApp kholo" opens the app
     const [name, body] = nameAndBody(m[2], o.contacts?.names || []);
     return messageIntent(m[1], person(name), body, o);
   },
@@ -285,6 +286,17 @@ const RULES = [
   (t) => {
     const m = t.match(/^(?:switch to|turn on|enable|use|set|change to)?\s*(dark|light|night)\s+(?:mode|theme)(?:\s+on)?(?:\s*(?:karo|kar do|lagao|laga do|chalu karo|on karo))?$/i);
     return m ? result("theme.set", /light/i.test(m[1]) ? "light" : "dark") : null;
+  },
+  // ---- phone apps ("open calculator", "WhatsApp kholo", "open Swiggy app"). Unknown names only with the word "app".
+  (t) => {
+    const m = t.match(/^(?:open|launch|start|run)\s+(?:the\s+|my\s+)?(.+?)$/i)
+      || t.match(/^(?:my\s+|mera\s+|meri\s+)?(.+?)\s+(?:kholo|khol do|kholna|open karo|open kar do|chalu karo|start karo|chalao)$/i);
+    if (!m) return null;
+    const said = m[1].trim(), app = link.findApp(said);
+    const named = said.match(/^(.+?)\s+app$/i);
+    if (!app && !named) return null;
+    const name = app ? app.name : titleCase(named[1]);
+    return result("app.open", name, { key: app?.key || null, pkg: app?.pkg || "", web: app?.web || "" }, app?.web || null);
   },
   // ---- the last reply
   (t) => {

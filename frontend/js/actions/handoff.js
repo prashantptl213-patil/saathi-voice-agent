@@ -96,3 +96,65 @@ export function googleCalendarUrl({ title, start, end, allDay = false, details =
   if (location) p.push(`location=${enc(location)}`);
   return `https://calendar.google.com/calendar/render?${p.join("&")}`;
 }
+
+// ---- phone apps ("open calculator", "WhatsApp kholo"). key: a kind the Android app can open on any phone
+// (calculator, camera...); pkg: the usual package; web: the website on a computer, if there is one.
+export const APPS = [
+  { key: "calculator", name: "Calculator", pkg: "com.google.android.calculator", said: ["calculator", "calc", "कैलकुलेटर"] },
+  { key: "camera", name: "Camera", pkg: "", said: ["camera", "कैमरा"] },
+  { key: "clock", name: "Clock", pkg: "com.google.android.deskclock", said: ["clock", "alarm", "alarms", "alarm clock", "ghadi"] },
+  { key: "gallery", name: "Gallery", pkg: "", said: ["gallery", "photo gallery"] },
+  { key: "contacts", name: "Contacts", pkg: "com.google.android.contacts", said: ["contacts", "contact list"] },
+  { key: "messages", name: "Messages", pkg: "com.google.android.apps.messaging", said: ["messages", "sms app", "messaging"] },
+  { key: "dialer", name: "Phone", pkg: "com.google.android.dialer", said: ["phone", "dialer", "phone app", "dial pad", "dialpad"] },
+  { key: "calendar", name: "Calendar", pkg: "com.google.android.calendar", web: "https://calendar.google.com", said: ["calendar", "google calendar"] },
+  { key: "phone_settings", name: "Phone settings", pkg: "", said: ["phone settings", "mobile settings", "system settings", "android settings"] },
+  { key: "music", name: "Music", pkg: "", said: ["music", "music player", "gaane"] },
+  { key: "files", name: "Files", pkg: "com.google.android.apps.nbu.files", said: ["file manager", "my files", "files app"] },
+  { key: "browser", name: "Chrome", pkg: "com.android.chrome", said: ["chrome", "browser"] },
+  { name: "Google Photos", pkg: "com.google.android.apps.photos", web: "https://photos.google.com", said: ["photos", "google photos"] },
+  { name: "WhatsApp", pkg: "com.whatsapp", web: "https://web.whatsapp.com", said: ["whatsapp", "whats app", "व्हाट्सऐप"] },
+  { name: "YouTube", pkg: "com.google.android.youtube", web: "https://www.youtube.com", said: ["youtube", "you tube", "यूट्यूब"] },
+  { name: "Gmail", pkg: "com.google.android.gm", web: "https://mail.google.com", said: ["gmail", "mail", "email"] },
+  { name: "Google Maps", pkg: "com.google.android.apps.maps", web: "https://maps.google.com", said: ["maps", "google maps", "map"] },
+  { name: "Instagram", pkg: "com.instagram.android", web: "https://www.instagram.com", said: ["instagram", "insta"] },
+  { name: "Facebook", pkg: "com.facebook.katana", web: "https://www.facebook.com", said: ["facebook", "fb"] },
+  { name: "Telegram", pkg: "org.telegram.messenger", web: "https://web.telegram.org", said: ["telegram"] },
+  { name: "X", pkg: "com.twitter.android", web: "https://x.com", said: ["twitter", "x"] },
+  { name: "LinkedIn", pkg: "com.linkedin.android", web: "https://www.linkedin.com", said: ["linkedin"] },
+  { name: "Snapchat", pkg: "com.snapchat.android", web: "", said: ["snapchat", "snap"] },
+  { name: "Spotify", pkg: "com.spotify.music", web: "https://open.spotify.com", said: ["spotify"] },
+  { name: "Netflix", pkg: "com.netflix.mediaclient", web: "https://www.netflix.com", said: ["netflix"] },
+  { name: "Hotstar", pkg: "in.startv.hotstar", web: "https://www.hotstar.com", said: ["hotstar", "jiohotstar", "disney hotstar"] },
+  { name: "Amazon", pkg: "in.amazon.mShop.android.shopping", web: "https://www.amazon.in", said: ["amazon"] },
+  { name: "Flipkart", pkg: "com.flipkart.android", web: "https://www.flipkart.com", said: ["flipkart"] },
+  { name: "Swiggy", pkg: "in.swiggy.android", web: "https://www.swiggy.com", said: ["swiggy"] },
+  { name: "Zomato", pkg: "com.application.zomato", web: "https://www.zomato.com", said: ["zomato"] },
+  { name: "Blinkit", pkg: "com.grofers.customerapp", web: "https://blinkit.com", said: ["blinkit"] },
+  { name: "Zepto", pkg: "com.zeptoconsumerapp", web: "https://www.zeptonow.com", said: ["zepto"] },
+  { name: "Google Pay", pkg: "com.google.android.apps.nbu.paisa.user", web: "", said: ["gpay", "google pay", "g pay"] },
+  { name: "PhonePe", pkg: "com.phonepe.app", web: "", said: ["phonepe", "phone pe"] },
+  { name: "Paytm", pkg: "net.one97.paytm", web: "https://paytm.com", said: ["paytm"] },
+  { name: "Uber", pkg: "com.ubercab", web: "https://m.uber.com", said: ["uber"] },
+  { name: "Ola", pkg: "com.olacabs.customer", web: "https://book.olacabs.com", said: ["ola"] },
+  { name: "Rapido", pkg: "com.rapido.passenger", web: "https://www.rapido.bike", said: ["rapido"] },
+  { name: "IRCTC", pkg: "cris.org.in.prs.ima", web: "https://www.irctc.co.in", said: ["irctc"] },
+  { name: "Cricbuzz", pkg: "com.cricbuzz.android", web: "https://www.cricbuzz.com", said: ["cricbuzz"] },
+  { name: "Truecaller", pkg: "com.truecaller", web: "", said: ["truecaller"] },
+  { name: "Play Store", pkg: "com.android.vending", web: "https://play.google.com", said: ["play store", "playstore", "google play"] },
+];
+
+/** The app someone means by "calculator", "whats app", "insta"... or null. */
+export function findApp(said) {
+  const s = String(said || "").toLowerCase().replace(/\s+app$/, "").replace(/[^\p{L}\p{N} ]/gu, "").trim();
+  return APPS.find((a) => a.said.includes(s)) || null;
+}
+
+/** The link that opens an app: an intent:// on Android (falls back to the website or Play Store), else the website. */
+export function appUrl({ pkg = "", web = "" } = {}, plat = platform(), ua) {
+  if (pkg && (plat === "android" || (plat === "mobile-web" && isAndroid(ua)))) {
+    const fallback = web || `https://play.google.com/store/apps/details?id=${pkg}`;
+    return `intent://#Intent;package=${pkg};S.browser_fallback_url=${enc(fallback)};end`;
+  }
+  return web || null;
+}

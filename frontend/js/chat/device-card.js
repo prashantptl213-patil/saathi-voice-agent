@@ -6,6 +6,7 @@ import { missing, resolve, rupees, who, whenText } from "../actions/device.js";
 import { RIDE_APPS, isEmail, isVpa, phoneNumber } from "../actions/handoff.js";
 import { qrSvg } from "../actions/qr.js";
 import { h } from "../core/dom.js";
+import * as android from "../features/android.js";
 import { toast } from "../core/toast.js";
 import { canShare, copyText, downloadIcs, shareText } from "../features/share.js";
 
@@ -19,6 +20,7 @@ const HEAD = {
   pay: (i) => ["₹", `Pay ${i.params.amount ? rupees(i.params.amount) + " " : ""}to ${who(i)}`,
     [i.params.vpa, i.params.note].filter(Boolean).join(" · ") || "UPI"],
   "calendar.add": (i) => ["📅", i.target, whenText(i.params)],
+  "app.open": (i) => ["📱", `Open ${i.target}`, i.platform === "desktop" ? (i.url ? "On the web" : "A phone app") : "App"],
   copy: () => ["📋", "Copy the reply", ""],
   share: () => ["🔗", "Share the reply", ""],
 };
@@ -85,6 +87,9 @@ function actions(i, card) {
       const ev = { title: i.target, start: new Date(p.start), end: new Date(p.end), allDay: !!p.allDay };
       return [btn("Add to calendar", () => downloadIcs(ev), true), go("Google Calendar", i.fallbackUrl, { primary: false })];
     }
+    case "app.open":
+      if (android.inApp) return [btn("Open", () => android.openApp({ ...p, name: i.target }) || toast(`${i.target} isn't on this phone`, { type: "error" }), true)];
+      return i.url ? [go("Open", i.url)] : [];
     case "copy": return [btn("Copy", () => copy(previousReply(card)), true)];
     case "share": return [btn(canShare() ? "Share" : "Copy", () => shareText({ text: previousReply(card) }).then((r) => {
       if (r === "copied") toast("Copied: paste it anywhere", { timeout: 2500 });
