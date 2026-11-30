@@ -194,6 +194,13 @@ switch ($Action) {
         $root = Split-Path -Parent $PSScriptRoot
         if ($FromImage) {
             $Image = $FromImage
+            # Cloud Run pulls Docker Hub images through mirror.gcr.io, which can keep serving an old ":latest".
+            # Pin the digest Docker Hub has right now, so the deploy always gets the image just pushed.
+            if ($Image -match '^(?:docker\.io/)?([\w.-]+)/([\w.-]+):([\w.-]+)$') {
+                $tag = Invoke-RestMethod "https://hub.docker.com/v2/repositories/$($Matches[1])/$($Matches[2])/tags/$($Matches[3])" -TimeoutSec 20
+                if ($tag.digest) { $Image = "docker.io/$($Matches[1])/$($Matches[2])@$($tag.digest)" }
+                Write-Host "  Docker Hub $($Matches[3]) = $($tag.digest) (pushed $($tag.last_updated))"
+            }
             Step "Using the image $Image (no build)"
         } else {
             Step "Building the image in Cloud Build (~15-25 min: installs packages and bakes ~2 GB of models)"
