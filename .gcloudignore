@@ -11,8 +11,15 @@ venv/
 .env
 .env.*
 !.env.example
-data/*
-!data/docs/
+# data/: everything except the sample doc. gcloud can't re-include a file inside an excluded folder,
+# so data/docs/ itself stays in and only its other files are left out.
+data/*.db
+data/*.db-*
+data/certs/
+data/index/
+data/models/
+data/notepad/
+data/backup*/
 data/docs/*
 !data/docs/about-me.md
 tests/
@@ -24,7 +31,11 @@ backup-*/
 
 # fetched at build time by the Dockerfile
 frontend/vendor/
-docs/
+/docs/
 
 # the Android app is built separately
 android/
+
+# local scratch files
+*.zip
+nav.py
